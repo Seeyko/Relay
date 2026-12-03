@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const FR = (navigator.language || "").toLowerCase().startsWith("fr");
 const T = FR
   ? { signIn: "Se connecter", addKey: "Ajouter une clé", token: "Jeton API", create: "Créer", week: "Semaine", day: "Jour",
-      empty: "Rien de prévu", cancelled: "Annulé.", failed: "Échec", unsupported: "Ce navigateur ne gère pas les passkeys.",
+      empty: "Rien de prévu", cancelled: "Annulé.", failed: "Échec", unsupported: "Ce navigateur ne gère pas les passkeys.", stuck: "La clé n'a pas répondu. Réessayez, ou recevez un lien par email.",
       added: "Clé ajoutée.", dup: "Cette clé existe déjà.", open: "Ouvrir",
       drafts: "Brouillons", draft: "Brouillon", noDrafts: "Aucun brouillon", noDate: "Sans date", plannedFor: "Prévu le",
       scheduledFor: "Programmé le", publishedAt: "Publié le", failedAt: "Échec, prévu le", publishing: "Publication en cours",
@@ -27,7 +27,7 @@ const T = FR
       allOrgs: "Toutes les organisations", orgs: "Organisations", newOrg: "Nouvelle organisation", rename: "Renommer",
       connectIn: "Dans l'organisation" }
   : { signIn: "Sign in", addKey: "Add a key", token: "API token", create: "Create", week: "Week", day: "Day",
-      empty: "Nothing planned", cancelled: "Cancelled.", failed: "Failed", unsupported: "This browser doesn't support passkeys.",
+      empty: "Nothing planned", cancelled: "Cancelled.", failed: "Failed", unsupported: "This browser doesn't support passkeys.", stuck: "The passkey didn't answer. Try again, or get a link by email.",
       added: "Key added.", dup: "This key already exists.", open: "Open",
       drafts: "Drafts", draft: "Draft", noDrafts: "No drafts", noDate: "No date", plannedFor: "Planned for",
       scheduledFor: "Scheduled for", publishedAt: "Published", failedAt: "Failed, was due", publishing: "Publishing",
@@ -180,15 +180,35 @@ function say(text, err) { const m = $("login-msg"); m.textContent = text; m.clas
 
 // ---------- login / registration ----------
 
+// The challenge is fetched before the tap, so navigator.credentials.get runs right inside the click: iOS Safari
+// can leave its passkey sheet open forever when the call comes after a network round trip.
+const LOGIN_FRESH_MS = 2 * 60 * 1000; // the server keeps a challenge 3 minutes
+let loginReady = null; // { pk, at } once the prepared challenge has arrived
+
+function prepareLogin() {
+  loginReady = null;
+  api("login/begin", { method: "POST", body: {} })
+    .then((o) => { loginReady = { pk: o.publicKey, at: Date.now() }; })
+    .catch(() => {});
+}
+
+function toRequest(pk) {
+  const out = { ...pk, challenge: b64uToBuf(pk.challenge) };
+  out.allowCredentials = (pk.allowCredentials || []).map((c) => ({ ...c, id: b64uToBuf(c.id) }));
+  return out;
+}
+
 async function login() {
   if (!window.PublicKeyCredential) return say(T.unsupported, true);
   say("");
+  let ready = loginReady;
+  loginReady = null;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 90 * 1000);
   try {
-    const opts = await api("login/begin", { method: "POST", body: {} });
-    const pk = opts.publicKey;
-    pk.challenge = b64uToBuf(pk.challenge);
-    (pk.allowCredentials || []).forEach((c) => (c.id = b64uToBuf(c.id)));
-    const cred = await navigator.credentials.get({ publicKey: pk });
+    if (!ready || Date.now() - ready.at > LOGIN_FRESH_MS) ready = { pk: (await api("login/begin", { method: "POST", body: {} })).publicKey };
+    const cred = await navigator.credentials.get({ publicKey: toRequest(ready.pk), signal: abort.signal });
+    clearTimeout(timer);
     const r = cred.response;
     await api("login/finish", { method: "POST", body: {
       id: cred.id, rawId: bufToB64u(cred.rawId), type: cred.type,
@@ -197,7 +217,10 @@ async function login() {
     } });
     afterLogin();
   } catch (e) {
-    say(e.name === "NotAllowedError" ? T.cancelled : `${T.failed}: ${e.message}`, e.name !== "NotAllowedError");
+    clearTimeout(timer);
+    if (abort.signal.aborted) say(T.stuck, true);
+    else say(e.name === "NotAllowedError" ? T.cancelled : `${T.failed}: ${e.message}`, e.name !== "NotAllowedError");
+    prepareLogin(); // a challenge is single-use: have a fresh one ready for the next tap
   }
 }
 
@@ -1194,5 +1217,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!me.has_passkeys && !me.email) $("register").hidden = false;
     }
   } catch { /* fall through to login */ }
+  if (!$("login-btn").hidden && window.PublicKeyCredential) prepareLogin();
   showLogin();
 });
