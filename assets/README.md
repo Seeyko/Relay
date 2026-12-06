@@ -48,10 +48,9 @@ transform and the lighting; use the hex values for flat UI work.
 
 - **Inter** and **Inter Display** (wordmark: Inter Display SemiBold, tagline: Inter Medium),
   by Rasmus Andersson, SIL Open Font License 1.1.
-- **JetBrains Mono** (small technical line), by JetBrains, SIL Open Font License 1.1.
 
 The fonts are only rasterised into the PNGs; no font file is shipped here. `compose.py`
-looks for them in the Debian/Ubuntu locations (`fonts-inter`, `fonts-jetbrains-mono`) or in
+looks for them in the Debian/Ubuntu location (`fonts-inter`) or in
 `assets/src/fonts/`.
 
 ## Regenerate

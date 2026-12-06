@@ -2,7 +2,7 @@
 
     python3 compose.py RAW_DIR ASSETS_DIR
 
-Grading, bloom, grain, typography (Inter Display / Inter / JetBrains Mono),
+Grading, bloom, grain, typography (Inter Display / Inter),
 rounded corners, favicons, the animated WebP and the flat favicon.svg.
 """
 import glob
@@ -86,7 +86,6 @@ def save_png(img, path, colors=None):
 
 # ------------------------------------------------------------------- banners
 TAGLINE = "The agent-first social media scheduler."
-FACTS = ["MCP + REST", "one Go binary", "one SQLite file"]
 
 
 def dark_plate(raw):
@@ -115,7 +114,7 @@ def light_plate(raw):
     return np.clip(grain(out, 0.003), 0, 1)
 
 
-def typeset(img, theme, scale=1.0, x=None, y=None, facts=True):
+def typeset(img, theme, scale=1.0, x=None, y=None):
     w, h = img.size
     d = ImageDraw.Draw(img)
     fg = PAPER if theme == "dark" else INK
@@ -123,22 +122,12 @@ def typeset(img, theme, scale=1.0, x=None, y=None, facts=True):
     dim = (124, 123, 119) if theme == "dark" else (128, 128, 123)
     s = scale * w / 1600
     x = int((x if x is not None else 0.415) * w)
-    y = int((y if y is not None else 0.150) * h)
+    y = int((y if y is not None else 0.190) * h)
     f1 = font("InterDisplay-SemiBold.otf", int(212 * s))
     tracked(d, (x - int(10 * s), y), "Relay", f1, fg, -0.022)
     f2 = font("Inter-Medium.otf", int(35 * s))
     y2 = y + int(246 * s)
     tracked(d, (x, y2), TAGLINE, f2, mid, -0.008)
-    if facts:
-        f3 = font("JetBrainsMono-Regular.ttf", int(20.5 * s))
-        y3 = y2 + int(62 * s)
-        cx = x
-        for i, t in enumerate(FACTS):
-            if i:
-                r = 3.2 * s
-                d.ellipse([cx + 13 * s - r, y3 + 14 * s - r, cx + 13 * s + r, y3 + 14 * s + r], fill=SIGNAL)
-                cx += 28 * s
-            cx += tracked(d, (cx, y3), t, f3, dim, 0.0) + 2 * s
     return img
 
 
@@ -151,7 +140,7 @@ def banners(raw, out):
         save_png(rounded(img, 28), os.path.join(out, f"banner-{theme}.png"))
         if theme == "dark":
             soc = to_img(plate(src)).resize((1280, 640), Image.LANCZOS)
-            soc = typeset(soc, theme, scale=1.08, x=0.405, y=0.125)
+            soc = typeset(soc, theme, scale=1.08, x=0.405, y=0.165)
             save_png(soc.convert("RGB"), os.path.join(out, "social-preview.png"))
     for theme, plate in (("dark", dark_plate), ("light", light_plate)):
         src = os.path.join(raw, f"fan_{theme}.png")
