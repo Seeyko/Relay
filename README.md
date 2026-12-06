@@ -36,7 +36,10 @@ alternative to tools like Postiz or Buffer.
 | **Your keys** | You create your own developer apps on each network. Relay never ships with shared API keys, and stores credentials encrypted (AES-256-GCM). |
 
 <div align="center">
-  <img src="assets/fanout-dark.png" alt="One post leaves Relay and fans out to eight networks" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/fanout-dark.png">
+    <img src="assets/fanout-light.png" alt="One post leaves relay and fans out to YouTube, Instagram, X, LinkedIn, Facebook, Threads, TikTok and any website" width="100%">
+  </picture>
   <sub>One post in, every network out.</sub>
 </div>
 
@@ -147,7 +150,8 @@ servers, so they need no network or credentials. See [CONTRIBUTING.md](CONTRIBUT
 ## License
 
 [MIT](LICENSE). The visuals in [`assets/`](assets/README.md) are rendered from the scripts in `assets/src/` and
-covered by the same license.
+covered by the same license. Platform logos are trademarks of their respective owners, shown only to say which
+networks Relay connects to.
 
 <div align="center">
   <br>
