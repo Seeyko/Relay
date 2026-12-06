@@ -26,7 +26,7 @@ README snippet that follows the reader's GitHub theme:
 ```html
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
-  <img src="assets/banner-light.png" alt="Relay, the agent-first social media scheduler" width="100%">
+  <img src="assets/banner-light.png" alt="relay, the agent-first social media scheduler" width="100%">
 </picture>
 ```
 

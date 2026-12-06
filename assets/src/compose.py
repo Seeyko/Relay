@@ -85,7 +85,7 @@ def save_png(img, path, colors=None):
 
 
 # ------------------------------------------------------------------- banners
-TAGLINE = "The agent-first social media scheduler."
+TAGLINE = "the agent-first social media scheduler."
 
 
 def dark_plate(raw):
@@ -124,7 +124,7 @@ def typeset(img, theme, scale=1.0, x=None, y=None):
     x = int((x if x is not None else 0.415) * w)
     y = int((y if y is not None else 0.190) * h)
     f1 = font("InterDisplay-SemiBold.otf", int(212 * s))
-    tracked(d, (x - int(10 * s), y), "Relay", f1, fg, -0.022)
+    tracked(d, (x - int(10 * s), y), "relay", f1, fg, -0.022)
     f2 = font("Inter-Medium.otf", int(35 * s))
     y2 = y + int(246 * s)
     tracked(d, (x, y2), TAGLINE, f2, mid, -0.008)
