@@ -43,7 +43,9 @@ alternative to tools like Postiz or Buffer.
 ## Features
 
 - **Schedule and publish** posts and threads on several accounts at once, with images and videos. Built-in
-  scheduler, automatic retries on temporary errors, and a resume that sends only the missing parts of a thread.
+  scheduler, automatic retries on temporary errors, and a resume that sends only the missing parts of a thread. A
+  publish interrupted by a restart is resumed from the network status when the network id was saved, otherwise
+  marked `failed` instead of being sent twice.
 - **Organizations and team**: one instance for several brands or apps, each with as many accounts per network as
   needed. Invite members by email with a role (`owner`, `admin`, `editor`, `viewer`); they see only their organizations.
 - **Analytics agents can act on**: metric snapshots over time (growth curves at 1h / 24h / 7d), follower growth,
