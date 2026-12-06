@@ -4,7 +4,7 @@ Thanks for helping! Issues and pull requests are welcome.
 
 ## Ground rules
 
-- Keep Relay small: one binary, SQLite, no UI, no external services required to run.
+- Keep Relay small: one binary, SQLite, a read-only dashboard, no external services required to run.
 - Official network APIs first. Browser automation lives outside the server, behind the agent task queue.
 - Never commit credentials, tokens or real account data. Tests must run offline against fake servers.
 
@@ -26,7 +26,7 @@ Go version: see `go.mod`.
 3. Register it in an `init()` with `providers.Register`, listing its `CredentialFields`.
 4. Accept a `base_url` credential override so tests can point it at an `httptest` server.
 5. Import the package in `cmd/relay/main.go` and add a test in `internal/api/api_test.go`.
-6. Document it in the README connectors table.
+6. Document it in the connectors tables of the README and of `docs/CONNECTORS.md`.
 
 ## Pull requests
 
