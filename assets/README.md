@@ -6,7 +6,8 @@ baton and is relayed outward. In the scenes the signal runs across the floor and
 into several lines: one post, many networks.
 
 Everything is procedural (no external models, textures or HDRIs) and rendered with
-Blender's Cycles on CPU.
+Blender's Cycles on CPU. The only outside input is the set of small SVG glyphs in
+`src/icons/`, extruded into the platform badges of the fan-out illustration.
 
 ## Files
 
@@ -15,7 +16,7 @@ Blender's Cycles on CPU.
 | `logo.png`, `logo-512.png`, `logo-256.png` | 1024 / 512 / 256, transparent | The 3D mark |
 | `banner-dark.png`, `banner-light.png` | 1600x800, rounded corners | README hero (each carries its own background) |
 | `social-preview.png` | 1280x640, opaque | GitHub Settings > Social preview |
-| `fanout-dark.png` | 1600x720, rounded corners | "One post, many networks" illustration |
+| `fanout-dark.png`, `fanout-light.png` | 1600x720, rounded corners | "One post, many networks": the signal reaches a badge for each integrated platform (YouTube, Instagram, X, LinkedIn, Facebook, Threads, TikTok, any website) |
 | `logo-pulse.webp` | 360x360, 40 frames, 2 s loop, transparent | Animated mark (a pulse travels along the signal) |
 | `favicon.svg` | vector | Flat simplification of the mark |
 | `favicon.ico`, `favicon-32.png` | 16/32/48, 32 | Flat mark, raster |
@@ -26,7 +27,7 @@ README snippet that follows the reader's GitHub theme:
 ```html
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
-  <img src="assets/banner-light.png" alt="Relay, the agent-first social media scheduler" width="100%">
+  <img src="assets/banner-light.png" alt="relay, the agent-first social media scheduler" width="100%">
 </picture>
 ```
 
@@ -57,20 +58,25 @@ looks for them in the Debian/Ubuntu location (`fonts-inter`) or in
 
 ```sh
 pip install bpy numpy pillow scikit-image      # bpy 5.x = Blender as a Python module
-sh assets/src/build.sh                         # about 15 minutes on 4 CPU cores
+sh assets/src/build.sh                         # about 20 minutes on 4 CPU cores
 ```
 
 - `src/relay_scene_geom.py`: the centre-line of the monogram (shared by 3D and SVG).
 - `src/relay_scene.py`: meshes (signed-distance field + marching cubes for the signal,
   a lathe profile for the baton), materials, lights, render settings.
+- `src/relay_icons.py`: the platform badges (rounded tile + glyph extruded from
+  `src/icons/*.svg`). `src/icons/README.md` lists the source and license of each glyph.
 - `src/render.py`: the shots (`mark`, `hero`, `fanout`, `anim`). Raw renders go to a
   scratch folder (default `/tmp/relay-art/raw`).
 - `src/compose.py`: grading, bloom, typography, rounded corners, icons, favicon.svg and
   the animated WebP.
 
-The eight solids in the fan-out illustration are plain geometric shapes on purpose: they
-stand for networks without using anyone's trademark.
+The platform logos in the fan-out illustration are trademarks of their respective owners.
+They are used only to show which networks Relay connects to; Relay is not affiliated with
+or endorsed by them. The eighth badge (a globe) is not a brand: it stands for any website
+reached through an open protocol.
 
 ## License
 
-Made for this repository and covered by its MIT license, like the code.
+Made for this repository and covered by its MIT license, like the code. The third-party
+glyphs and logos mentioned above are excluded: see `src/icons/README.md`.

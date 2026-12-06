@@ -2,7 +2,7 @@
 
     python3 render.py mark    OUT.png [--res 1024] [--samples 160]
     python3 render.py hero    OUT.png --theme dark|light [--res 1600x800]
-    python3 render.py fanout  OUT.png [--res 1600x720]
+    python3 render.py fanout  OUT.png --theme dark|light [--res 1600x720] [--style ceramic|onyx]
     python3 render.py anim    OUT_DIR [--frames 40] [--res 420]
 
 Raw renders go to a scratch folder; compose.py turns them into the final assets.
@@ -80,6 +80,27 @@ def curve_tube(points, radius, mat, name="Trail"):
         bp.co = p
         bp.handle_left_type = bp.handle_right_type = "AUTO"
     cd.use_fill_caps = True
+    ob = bpy.data.objects.new(name, cd)
+    ob.data.materials.append(mat)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def signal_line(a, b, radius, mat, name="Line"):
+    """One smooth line on the floor: leaves `a` along +X (the lines share a trunk), lands on `b`."""
+    cd = bpy.data.curves.new(name, "CURVE")
+    cd.dimensions = "3D"
+    cd.bevel_depth = radius
+    cd.bevel_resolution = 6
+    cd.resolution_u = 64
+    cd.use_fill_caps = True
+    sp = cd.splines.new("BEZIER")
+    sp.bezier_points.add(1)
+    p, q = sp.bezier_points
+    reach = (b - a).length
+    p.co, q.co = a, b
+    p.handle_left, p.handle_right = a - Vector((0.1, 0, 0)), a + Vector((0.20 * reach + 0.30 * (b.x - a.x), 0, 0))
+    q.handle_left, q.handle_right = b - (b - a).normalized() * 0.30 * reach, b
     ob = bpy.data.objects.new(name, cd)
     ob.data.materials.append(mat)
     bpy.context.scene.collection.objects.link(ob)
@@ -176,96 +197,81 @@ def shot_hero(out, res, samples, theme):
 
 
 # --------------------------------------------------------------- fan-out art
-def token(kind, loc, color_hex, scale=0.34):
-    """Abstract 'network' tokens: plain solids, deliberately not real logos."""
-    if kind == "sphere":
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=1)
-    elif kind == "cube":
-        bpy.ops.mesh.primitive_cube_add(size=1.62)
-    elif kind == "torus":
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.78, minor_radius=0.32, major_segments=128, minor_segments=48)
-    elif kind == "cyl":
-        bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=0.9, depth=1.3)
-    elif kind == "cone":
-        bpy.ops.mesh.primitive_cone_add(vertices=128, radius1=1.0, depth=1.7)
-    elif kind == "ico":
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1.08)
-    elif kind == "prism":
-        bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=1.0, depth=1.2)
-    elif kind == "pill":
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=0.78)
-    ob = bpy.context.object
-    if kind == "pill":
-        ob.scale = (1.0, 1.0, 1.45)
-    if kind in ("cube", "cyl", "cone", "ico", "prism"):
-        bv = ob.modifiers.new("bevel", "BEVEL")
-        bv.width = 0.12 if kind != "ico" else 0.06
-        bv.segments = 8
-        bv.limit_method = "ANGLE"
-        bv.angle_limit = math.radians(35)
-    if kind in ("torus", "cyl", "prism"):
-        ob.rotation_euler = (math.radians(90), 0, math.radians(20))
-    if kind == "cube":
-        ob.rotation_euler = (0, 0, math.radians(28))
-    if kind == "ico":
-        ob.rotation_euler = (0.3, 0.2, 0.5)
-    bpy.ops.object.shade_smooth()
-    ob.scale = tuple(c * scale for c in ob.scale)
-    ob.location = loc
-    mat = bpy.data.materials.new("Token")
-    mat.use_nodes = True
-    _, bsdf = rs._nodes(mat)
-    bsdf.inputs["Base Color"].default_value = rs.srgb(color_hex)
-    bsdf.inputs["Roughness"].default_value = 0.32
-    bsdf.inputs["Coat Weight"].default_value = 0.6
-    bsdf.inputs["Coat Roughness"].default_value = 0.08
-    ob.data.materials.append(mat)
-    return ob
+def floor_point(cam, u, v, z):
+    """World point on the plane Z=z seen at screen position (u, v), both 0..1 from the top left."""
+    sc = bpy.context.scene
+    bpy.context.view_layer.update()
+    tr, br, bl, tl = cam.data.view_frame(scene=sc)
+    p = tl + (tr - tl) * u + (bl - tl) * v
+    o = cam.matrix_world.translation
+    d = (cam.matrix_world @ p) - o
+    return o + d * ((z - o.z) / d.z)
 
 
-TOKENS = ["sphere", "cube", "torus", "cone", "pill", "prism", "ico", "cyl"]
+def arc_points(n, centre, a, b, t0, t1, aspect, power=2.0):
+    """n points evenly spaced (in pixels) on a screen-space arc around `centre`: a quarter
+    of a superellipse, from angle t0 (0 = to the right) to t1 (90 = straight up)."""
+    def pt(t):
+        c, s_ = math.cos(t), math.sin(t)
+        return (centre[0] + a * math.copysign(abs(c) ** (2 / power), c),
+                centre[1] - b * math.copysign(abs(s_) ** (2 / power), s_))
+    pts = [pt(math.radians(t1 + (t0 - t1) * i / 600)) for i in range(601)]
+    acc = [0.0]
+    for p, q in zip(pts, pts[1:]):
+        acc.append(acc[-1] + math.hypot((q[0] - p[0]) * aspect, q[1] - p[1]))
+    out = []
+    for i in range(n):
+        want = acc[-1] * i / (n - 1)
+        out.append(pts[min(range(len(acc)), key=lambda k: abs(acc[k] - want))])
+    return out
 
 
-def shot_fanout(out, res, samples, theme):
-    """One post, many networks: the signal leaves the mark and fans out to 8 abstract tokens."""
+def shot_fanout(out, res, samples, theme, style=None):
+    """One post, many networks: the signal leaves the mark and fans out to the eight
+    platforms Relay integrates, each one a badge carrying the platform's own glyph."""
+    import relay_icons as ri
     w, h = res
     rs.reset()
     dark = theme == "dark"
-    root, sig, bat = rs.build_mark(glow=1.6 if dark else 0.9)
-    mx = -3.7
-    pose(root, -24, 0, loc=(mx, 0, 0))
-    fl = floor(theme)
-    mark_rig((mx, 0, 0), 0.8 if dark else 0.9, sig, bat)
     zf = -0.98
-    start = Vector((mx + 0.72, -0.25, zf + 0.008))
-    mat = trail_material(rs.PALETTE["signal"], 9.0 if dark else 1.6, 50, 60)   # no fade
-    n = len(TOKENS)
-    toks, ends = [], []
-    for i, kind in enumerate(TOKENS):
-        f = i / (n - 1)
-        ang = math.radians(-50 + 100 * f)
-        rad = 4.6
-        p = Vector((start.x + 0.6 + rad * math.cos(ang), 1.2 + rad * math.sin(ang) * 1.1, zf))
-        lift = {"sphere": 0.34, "cube": 0.275, "torus": 0.375, "cone": 0.29, "pill": 0.385,
-                "prism": 0.34, "ico": 0.33, "cyl": 0.306}[kind]
-        toks.append(token(kind, (p.x, p.y, zf + lift * 0.26 / 0.34), "#ECEAE4", scale=0.26))
-        ends.append(Vector((p.x, p.y, start.z)))
-    for e in ends:
-        d = e - start
-        curve_tube([start, start + Vector((0.8, 0, 0)), start + Vector((0.8 + d.x * 0.38, d.y * 0.24, 0)), e],
-                   0.011, mat)
-    c = (start.x + 4.5, 1.2, zf)
-    tl = [rs.area("TokKey", (c[0] - 3.0, -5.0, 6.0), (6.0, 6.0), 1500 if dark else 900, (1.0, 0.96, 0.92), target=c),
-          rs.area("TokRim", (c[0] + 1.0, 8.0, 2.5), (10.0, 1.0), 1600 if dark else 500, (0.8, 0.88, 1.0), target=c)]
-    link_lights(tl, toks, "Tokens")
+    # long lens, lower than before: the R is seen almost face-on and the badges keep one size
+    elev, dist, tgt = math.radians(21.0), 44.0, Vector((0.0, 0.0, -0.2))
+    cam = rs.camera((tgt.x, tgt.y - dist * math.cos(elev), tgt.z + dist * math.sin(elev)), tgt, lens=150)
+    rs.render_settings(w, h, samples, transparent=not dark)
+
+    m = floor_point(cam, 0.130, 0.850, zf)
+    root, sig, bat = rs.build_mark(glow=1.6 if dark else 0.9)
+    pose(root, -24, 0, loc=(m.x, m.y, 0))
+    fl = floor(theme)
+    mark_rig((m.x, m.y, 0), 0.8 if dark else 0.9, sig, bat)
+
+    start = Vector((m.x + 0.72, m.y - 0.25, zf + 0.008))
+    mat = trail_material(rs.PALETTE["signal"], 9.0 if dark else 1.6, 500, 600)   # no fade
+    mats = ri.materials(style or ("ceramic" if dark else "onyx"))
+    size, lean = 0.80, math.radians(6.0)
+    parts = []
+    for i, (name, (u, v)) in enumerate(zip(ri.ORDER, arc_points(len(ri.ORDER), (0.270, 0.890), 0.655, 0.650, 0, 87, w / h, 2.9))):
+        p = floor_point(cam, u, v, zf)
+        to_cam = cam.location - p
+        # far badges are drawn a touch larger, so the eight read at about the same size
+        badge, objs = ri.badge(name, mats, size * (to_cam.length / dist) ** 0.7)
+        yaw = math.atan2(to_cam.x, -to_cam.y) + math.radians((-5, 4, -3, 5, -4, 3, -5, 4)[i])
+        badge.rotation_euler = (math.pi / 2 - lean, 0, -yaw)
+        badge.location = (p.x, p.y, zf)
+        parts += objs
+        end = Vector((p.x, p.y - 0.06, start.z))
+        signal_line(start, end, 0.013, mat)
+    c = floor_point(cam, 0.62, 0.55, zf)
+    tl = [rs.area("BadgeKey", (c.x - 5.0, c.y - 9.0, 7.0), (7.0, 7.0), 2600 if dark else 1500, (1.0, 0.96, 0.92), target=c),
+          rs.area("BadgeFill", (c.x + 7.0, c.y - 8.0, 1.5), (5.0, 5.0), 500 if dark else 300, (0.85, 0.9, 1.0), target=c),
+          rs.area("BadgeRim", (c.x + 1.0, c.y + 9.0, 4.0), (14.0, 1.2), 2600 if dark else 600, (0.8, 0.88, 1.0), target=c)]
+    link_lights(tl, parts, "Badges")
     if dark:
         rs.set_world(rs.srgb("#0A0A0B"), 1.0)
     else:
         rs.set_world((1, 1, 1, 1), 0.22)
         fl.is_shadow_catcher = True
-        rs.area("Shadow", (0.0, -2.0, 9.0), (6.0, 6.0), 1800, target=(0, 0.5, zf))
-    rs.camera((-0.75, -23.0, 13.0), (-0.75, 0.30, -0.3), lens=96)
-    rs.render_settings(w, h, samples, transparent=not dark)
+        rs.area("Shadow", (c.x - 3.0, c.y - 2.0, 9.0), (6.0, 6.0), 1800, target=(c.x - 2.0, c.y, zf))
     rs.render(out)
 
 
@@ -288,6 +294,7 @@ if __name__ == "__main__":
     ap.add_argument("--theme", default="dark")
     ap.add_argument("--frames", type=int, default=40)
     ap.add_argument("--yaw", type=float, default=MARK_YAW)
+    ap.add_argument("--style", default=None, help="fanout badges: onyx or ceramic")
     a = ap.parse_args()
 
     def wh(default):
@@ -302,6 +309,6 @@ if __name__ == "__main__":
     elif a.shot == "hero":
         shot_hero(a.out, wh((1600, 800)), a.samples, a.theme)
     elif a.shot == "fanout":
-        shot_fanout(a.out, wh((1600, 700)), a.samples, a.theme)
+        shot_fanout(a.out, wh((1600, 720)), a.samples, a.theme, a.style)
     elif a.shot == "anim":
         shot_anim(a.out, wh((420, 420))[0], a.samples, a.frames)
