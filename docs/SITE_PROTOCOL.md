@@ -376,7 +376,7 @@ metrics and comments use the routes above.
 `site_list_translations`, `site_set_translation`, `site_delete_translation`, `site_upload_media`, `site_actions`,
 `site_action`. `site_create_article` makes a draft unless `status` says otherwise. Drafts-only keys may read, create
 drafts, edit articles that are drafts (content and translations), upload media and call extensions that are read-only
-and not `admin`; they cannot publish, unpublish or delete. See the README for the REST routes.
+and not `admin`; they cannot publish, unpublish or delete. See [REST_API.md](REST_API.md) for the REST routes.
 
 **Scheduling an existing draft in Relay**: `site_publish_article` with `scheduled_at` (RFC 3339, future) creates a
 Relay post with `options.article_id`. At that time the scheduler calls `POST /posts/{id}/publish` (with retries), so

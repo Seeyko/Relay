@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="11.60">
+  <title>Relay</title>
+  <defs>
+    <linearGradient id="s" gradientUnits="userSpaceOnUse" x1="30" y1="6" x2="52" y2="58">
+      <stop offset="0" stop-color="#FF9A1A"/><stop offset=".45" stop-color="#FF5A1F"/><stop offset="1" stop-color="#FF2E3D"/>
+    </linearGradient>
+  </defs>
+  <path stroke="#8E949E" d="M14.02 9.38V54.62"/>
+  <path stroke="url(#s)" d="M28.52 9.38L37.80 9.38A12.18 12.18 0 0 1 37.80 33.74L28.52 33.74L49.40 54.62"/>
+</svg>
