@@ -190,7 +190,7 @@ func (s *Service) PreviewPost(ctx context.Context, p *store.Post, acc *store.Acc
 	if acc != nil {
 		provider = acc.Provider
 	}
-	pv.Layout, pv.Title, pv.Texts = layout(provider, p.Parts, p.Options)
+	pv.Layout, pv.Title, pv.Texts = layout(provider, p.Parts, pv.Media, p.Options)
 	for i := 1; i < len(pv.Texts) && i < len(shown) && pv.Layout == "thread"; i++ {
 		if len(shown[i]) > 0 {
 			pv.Texts[i].Media = shown[i]
@@ -219,7 +219,36 @@ func optBool(o map[string]any, k string) bool {
 	return false
 }
 
-func layout(provider string, parts []string, opts map[string]any) (string, *PreviewText, []PreviewText) {
+// headline is the title a network gets when options.title is empty: the first line of the text, cut to max.
+func headline(text string, max int, count func(string) int) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	n := 0
+	for i, r := range line {
+		if n += count(string(r)); n > max {
+			line = line[:i]
+			break
+		}
+	}
+	return strings.TrimSpace(line)
+}
+
+// photoPost says whether TikTok gets a photo post (a slideshow) rather than a video: asked with
+// options.media_type, or no media is a video. Same rule as the connector.
+func photoPost(media []PreviewMedia, opts map[string]any) bool {
+	if mt, _ := opts["media_type"].(string); strings.EqualFold(mt, "PHOTO") {
+		return true
+	}
+	photo := false
+	for _, m := range media {
+		if strings.HasPrefix(m.Mime, "video/") {
+			return false
+		}
+		photo = photo || !m.Missing
+	}
+	return photo
+}
+
+func layout(provider string, parts []string, media []PreviewMedia, opts map[string]any) (string, *PreviewText, []PreviewText) {
 	count := providers.CharCount
 	if f, err := providers.Get(provider); err == nil && f.Count != nil {
 		count = f.Count
@@ -278,8 +307,11 @@ func layout(provider string, parts []string, opts map[string]any) (string, *Prev
 		}
 		return "post_comments", nil, out
 	case "tiktok":
-		if mt, _ := opts["media_type"].(string); strings.EqualFold(mt, "PHOTO") {
+		if photoPost(media, opts) {
 			var title *PreviewText
+			if optTitle == "" { // same fallback as the connector
+				optTitle = headline(joined, 90, count)
+			}
 			if optTitle != "" {
 				t := block("title", optTitle, 90, 0)
 				title = &t
@@ -289,18 +321,10 @@ func layout(provider string, parts []string, opts map[string]any) (string, *Prev
 		return "caption", nil, []PreviewText{block("caption", joined, 2200, 0)}
 	case "youtube":
 		desc := strings.TrimSpace(joined)
-		title := optTitle
-		if title == "" { // same fallback as the connector: the first line of the text
-			title = desc
-			if i := strings.IndexByte(title, '\n'); i >= 0 {
-				title = title[:i]
-			}
-			if r := []rune(strings.TrimSpace(title)); len(r) > 100 {
-				title = string(r[:100])
-			}
-			title = strings.TrimSpace(title)
+		if optTitle == "" { // same fallback as the connector
+			optTitle = headline(desc, 100, count)
 		}
-		t := block("title", title, 100, 0)
+		t := block("title", optTitle, 100, 0)
 		d := PreviewText{Label: "description", Text: desc, Count: len(desc), Limit: 5000, Unit: "bytes"}
 		return "video", &t, []PreviewText{d}
 	case "website":

@@ -4,7 +4,7 @@ Thanks for helping! Issues and pull requests are welcome.
 
 ## Ground rules
 
-- Keep Relay small: one binary, SQLite, a read-only dashboard, no external services required to run.
+- Keep Relay small: one binary, SQLite, a dashboard to review and approve (not an editor), no external services required to run.
 - Official network APIs first. Browser automation lives outside the server, behind the agent task queue.
 - Never commit credentials, tokens or real account data. Tests must run offline against fake servers.
 

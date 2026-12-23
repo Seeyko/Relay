@@ -1,22 +1,29 @@
 "use strict";
-// Network mockups: the preview drawn like the real post in each network's app (2026 layouts, light and dark).
+// Network mockups: the preview drawn like the real post in each network's app (2026 layouts, light and dark),
+// either alone (drawPost: a real phone's screen is the frame) or in a phone, inside the app (phone).
 // Visual reference only, no code copied: Postiz provider previews (AGPL-3.0) and Mixpost PostPreview
 // components (MIT). Built with DOM APIs and textContent only, like the rest of the dashboard.
-// Uses el, svg, counter, fmtIn, fCompact, FR and L from app.js.
+// Uses the helpers, the icons and the dates of app.js.
 
 const NT = FR
   ? { more: "plus", seeMore: "Voir plus", like: "J'aime", comment: "Commenter", share: "Partager", repost: "Republier",
       send: "Envoyer", comments: "commentaires", shares: "partages", reposts: "republications", followers: "abonnés",
-      subscribers: "abonnés", subscribe: "S'abonner", views: "vues", save: "Enregistrer", remix: "Remixer",
+      subscribe: "S'abonner", views: "vues", save: "Enregistrer", remix: "Remixer",
       download: "Télécharger", dislike: "Je n'aime pas", follow: "Suivre", reels: "Reels", audio: "Son original",
       sound: "son original", following: "Abonnements", forYou: "Pour toi", sendMsg: "Envoyer un message",
-      viewAll: (n) => `Afficher les ${n} commentaires`, author: "Auteur", reply: "Répondre", shorts: "Shorts" }
+      viewAll: (n) => `Afficher les ${n} commentaires`, author: "Auteur", reply: "Répondre", shorts: "Shorts",
+      explore: "Explorer", home: "Accueil", friends: "Amis", inbox: "Messages", me: "Profil", subs: "Abonnements", you: "Vous",
+      forYouX: "Pour vous", video: "Vidéo", market: "Marketplace", notifs: "Notifications", menu: "Menu", network: "Réseau",
+      jobs: "Offres", search: "Rechercher" }
   : { more: "more", seeMore: "See more", like: "Like", comment: "Comment", share: "Share", repost: "Repost",
       send: "Send", comments: "comments", shares: "shares", reposts: "reposts", followers: "followers",
-      subscribers: "subscribers", subscribe: "Subscribe", views: "views", save: "Save", remix: "Remix",
+      subscribe: "Subscribe", views: "views", save: "Save", remix: "Remix",
       download: "Download", dislike: "Dislike", follow: "Follow", reels: "Reels", audio: "Original audio",
       sound: "original sound", following: "Following", forYou: "For You", sendMsg: "Send message",
-      viewAll: (n) => `View all ${n} comments`, author: "Author", reply: "Reply", shorts: "Shorts" };
+      viewAll: (n) => `View all ${n} comments`, author: "Author", reply: "Reply", shorts: "Shorts",
+      explore: "Explore", home: "Home", friends: "Friends", inbox: "Inbox", me: "Profile", subs: "Subscriptions", you: "You",
+      forYouX: "For you", video: "Video", market: "Marketplace", notifs: "Notifications", menu: "Menu", network: "My Network",
+      jobs: "Jobs", search: "Search" };
 
 // 24×24 glyphs. Stroked unless drawn with filled: true.
 const G = {
@@ -50,6 +57,22 @@ const G = {
   ttComment: "M12 3C6.8 3 2.5 6.6 2.5 11.1c0 2.6 1.4 4.9 3.6 6.4L5.4 21.5l4.4-2.3c.7.1 1.4.2 2.2.2 5.2 0 9.5-3.6 9.5-8.1S17.2 3 12 3zM7.5 12.4a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zm4.5 0a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zm4.5 0a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6z",
   ttShare: "M13.5 3.5L22 11.4l-8.5 7.9v-4.6c-5.3 0-8.8 1.5-11.5 5.3.9-5.7 4.4-10.6 11.5-11.6z",
   ytShare: "M14 5l7 6.5-7 6.5v-4c-5 0-8.2 1.4-10.5 4.5C4.4 13.8 7.4 9.6 14 9z",
+  // the apps' own bars
+  home: "M3.5 10.6L12 3.6l8.5 7v8.9a1.2 1.2 0 0 1-1.2 1.2h-4.8v-6h-5v6H4.7a1.2 1.2 0 0 1-1.2-1.2z",
+  people: "M9 11.5a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM2.5 19.5c.4-3.3 3-5.4 6.5-5.4s6.1 2.1 6.5 5.4zM16.3 5a3.3 3.3 0 0 1 0 6.2M18 14.6c2 .7 3.2 2.4 3.5 4.9",
+  chat: "M4.5 4.5h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H13l-4.5 3.4v-3.4h-4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM8 9.3h8M8 12.9h5",
+  person: "M12 11.8a4.1 4.1 0 1 0 0-8.2 4.1 4.1 0 0 0 0 8.2zM4 20.5c.6-3.9 3.8-6 8-6s7.4 2.1 8 6z",
+  reels: "M7 3.5h10a3.5 3.5 0 0 1 3.5 3.5v10a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V7A3.5 3.5 0 0 1 7 3.5zM3.5 8.2h17M8.2 3.5l2.6 4.7M13.6 3.5l2.6 4.7M10.3 11.4v5.2l4.4-2.6z",
+  bell: "M6 16.8V11a6 6 0 0 1 12 0v5.8l1.4 1.9H4.6zM10 21h4",
+  mail: "M4.5 5.5h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM3.8 7.2L12 13l8.2-5.8",
+  tv: "M4 6h16v11.5H4zM8.5 20.5h7M9 3l3 3 3-3",
+  subs: "M4.5 9h15v11h-15zM6.5 6h11M8.5 3.2h7M10.4 12v5l4.2-2.5z",
+  shop: "M4.5 8.5h15l-1 12h-13zM8.5 8.5a3.5 3.5 0 0 1 7 0",
+  menu: "M4 6.5h16M4 12h16M4 17.5h16",
+  bag: "M3.5 8h17v11.5h-17zM8.5 8V4.8h7V8M3.5 12.8h17",
+  spark: "M12 3.5l1.9 6.6 6.6 1.9-6.6 1.9L12 20.5l-1.9-6.6L3.5 12l6.6-1.9z",
+  watch: "M4 5h16v12H4zM8.5 20.5h7M10.3 8.3v5.4l4.6-2.7z",
+  live: "M4 7.5h16v11H4zM8.5 3.5l3.5 4 3.5-4",
 };
 
 // ---------- small helpers ----------
@@ -94,14 +117,14 @@ function shortURL(u) {
   const s = u.replace(/^https?:\/\/(www\.)?/, "");
   return s.length > 26 ? s.slice(0, 25) + "…" : s;
 }
-function rich(text) {
+function rich(text, wholeURLs) {
   const f = document.createDocumentFragment();
   let last = 0;
   for (const m of text.matchAll(TOKENS)) {
     let tok = m[0];
     if (tok.startsWith("http")) tok = tok.replace(/[.,;:!?)\]'"»]+$/, "");
     if (m.index > last) f.append(text.slice(last, m.index));
-    f.append(el("span", "lk", tok.startsWith("http") ? shortURL(tok) : tok));
+    f.append(el("span", "lk", tok.startsWith("http") && !wholeURLs ? shortURL(tok) : tok));
     last = m.index + tok.length;
   }
   f.append(text.slice(last));
@@ -141,13 +164,13 @@ function folded(text, { cls, fold, more, lead, ell = "…", lines = 1 }) {
   return box;
 }
 
-// One media file. Videos show their first frame and play on tap.
+// One media file. Videos show their first frame and play on tap, with their sound.
 function media(m) {
   if (m.missing) return el("div", "nw-missing", T.missing);
   if (isVid(m)) {
     const v = el("video");
-    v.src = m.path + "#t=0.1"; v.muted = true; v.loop = true; v.playsInline = true; v.preload = "metadata";
-    v.addEventListener("click", (e) => { e.stopPropagation(); v.paused ? v.play() : v.pause(); });
+    v.src = m.path + "#t=0.1"; v.loop = true; v.playsInline = true; v.preload = "metadata";
+    v.addEventListener("click", (e) => { e.stopPropagation(); v.paused ? v.play().catch(() => {}) : v.pause(); });
     return v;
   }
   const i = el("img");
@@ -171,6 +194,29 @@ function playBadge(cls) {
   const b = el("span", "nw-play " + (cls || ""));
   b.append(ic(G.play, "", true));
   return b;
+}
+
+// A full-screen video: the play badge while it is paused, and a bar to move through it.
+function player(m) {
+  const box = el("div", "nw-video");
+  const v = media(m);
+  box.append(v);
+  if (v.tagName !== "VIDEO") return box;
+  const seek = el("input", "nw-seek");
+  seek.type = "range"; seek.min = 0; seek.max = 1000; seek.value = 0;
+  seek.setAttribute("aria-label", NT.video);
+  const mark = () => { const p = v.duration ? v.currentTime / v.duration : 0; seek.value = Math.round(p * 1000); seek.style.setProperty("--p", p * 100 + "%"); };
+  v.addEventListener("timeupdate", mark);
+  seek.addEventListener("input", () => { if (v.duration) v.currentTime = (seek.value / 1000) * v.duration; mark(); });
+  for (const ev of ["play", "pause"]) v.addEventListener(ev, () => box.classList.toggle("on", !v.paused));
+  box.append(playBadge(), seek);
+  return box;
+}
+// A 9:16 file fills the screen, a wider one shows whole, on black.
+function fullScreen(m) {
+  const n = isVid(m) ? player(m) : media(m), pic = n.querySelector("video") || n;
+  natural(pic, (r) => { if (r > 0.65) pic.style.objectFit = "contain"; });
+  return n;
 }
 
 // Grid of up to max cells; the last one says how many more there are.
@@ -219,6 +265,114 @@ function action(d, label, cls, filled) {
   a.append(ic(d, "", filled));
   if (label) a.append(el("span", "", label));
   return a;
+}
+
+// ---------- slides ----------
+
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+// pager is the current slide, shared by everything that shows the same media: the sheet of slides, the phone,
+// the full-screen viewer. from says who moved.
+function pager(n) {
+  const subs = new Set();
+  const pg = {
+    n, i: 0,
+    on(f) { subs.add(f); return () => subs.delete(f); },
+    go(i, from) {
+      i = Math.max(0, Math.min(n - 1, i));
+      if (i === pg.i) return;
+      pg.i = i;
+      subs.forEach((f) => f(i, from));
+    },
+  };
+  return pg;
+}
+
+// swipeable moves a row of slides one by one: fingers and trackpads scroll it natively, a mouse drags it, and it
+// follows its pager (arrows, dots, keys).
+function swipeable(track, pg) {
+  const mid = (k) => { const s = track.children[k]; return s.offsetLeft + (s.offsetWidth - track.clientWidth) / 2; };
+  const nearest = () => {
+    let best = 0;
+    for (let k = 1; k < pg.n; k++) if (Math.abs(mid(k) - track.scrollLeft) < Math.abs(mid(best) - track.scrollLeft)) best = k;
+    return best;
+  };
+  let goal = null; // the slide asked for: the ones passed on the way there do not count
+  const show = (i, smooth) => { goal = i; track.scrollTo({ left: mid(i), behavior: smooth && !still.matches ? "smooth" : "instant" }); };
+  track.addEventListener("scroll", () => {
+    const i = nearest();
+    if (goal !== null && i !== goal) return;
+    goal = null;
+    pg.go(i, track);
+  }, { passive: true });
+  for (const ev of ["touchstart", "wheel"]) track.addEventListener(ev, () => { goal = null; }, { passive: true });
+  pg.on((i, from) => { if (from !== track && track.isConnected) show(i, true); });
+
+  track.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button) return;
+    const scale = track.getBoundingClientRect().width / track.offsetWidth || 1; // the phone is drawn scaled
+    const x0 = e.clientX, left0 = track.scrollLeft, i0 = pg.i;
+    let moved = false;
+    goal = null;
+    const move = (ev) => {
+      const dx = (ev.clientX - x0) / scale;
+      if (!moved) {
+        if (Math.abs(dx) < 5) return;
+        moved = true;
+        track.setPointerCapture(e.pointerId);
+        track.classList.add("drag");
+      }
+      track.scrollLeft = left0 - dx;
+    };
+    const up = (ev) => {
+      track.removeEventListener("pointermove", move);
+      for (const n of ["pointerup", "pointercancel"]) track.removeEventListener(n, up);
+      if (!moved) return;
+      const dx = (ev.clientX - x0) / scale;
+      let to = nearest();
+      if (to === i0 && Math.abs(dx) > 40) to = Math.max(0, Math.min(pg.n - 1, i0 - Math.sign(dx)));
+      pg.go(to, track);
+      show(to, true);
+      setTimeout(() => track.classList.remove("drag"), 450); // snapping back on would cut the glide short
+      // A drag is not a tap: drop the click that ends it.
+      const drop = (c) => { c.stopPropagation(); c.preventDefault(); };
+      addEventListener("click", drop, { capture: true, once: true });
+      setTimeout(() => removeEventListener("click", drop, { capture: true }), 0);
+    };
+    track.addEventListener("pointermove", move);
+    for (const n of ["pointerup", "pointercancel"]) track.addEventListener(n, up);
+  });
+  return show;
+}
+
+function slides(list, cls, pg, draw = media) {
+  const track = el("div", "track " + cls);
+  list.forEach((m) => {
+    const s = el("div", "nw-slide");
+    s.append(draw(m));
+    track.append(s);
+  });
+  if (list.length > 1) swipeable(track, pg);
+  return track;
+}
+
+function dots(pg, cls) {
+  const d = el("div", cls + (pg.n > 12 ? " many" : ""));
+  for (let i = 0; i < pg.n; i++) {
+    const b = el("button", i === pg.i ? "on" : "");
+    b.type = "button"; b.setAttribute("aria-label", `${i + 1}/${pg.n}`);
+    b.addEventListener("click", (e) => { e.stopPropagation(); pg.go(i); });
+    d.append(b);
+  }
+  pg.on((i) => [...d.children].forEach((x, j) => x.classList.toggle("on", j === i)));
+  return d;
+}
+
+// "3/10", kept up to date.
+function counterOf(pg, cls, sep = "/") {
+  const c = el("span", cls, `${pg.i + 1}${sep}${pg.n}`);
+  pg.on((i) => { c.textContent = `${i + 1}${sep}${pg.n}`; });
+  return c;
 }
 
 // ---------- time ----------
@@ -307,14 +461,8 @@ function mockThreads(c) {
       fit(box, n, 0.75, 1.91, "4 / 5");
       main.append(box);
     } else if (list.length) {
-      const strip = el("div", "th-strip");
-      list.forEach((m) => {
-        const f = el("div", "th-cell");
-        const n = media(m);
-        f.append(n);
-        fit(f, n, 0.56, 1.91, "3 / 4");
-        strip.append(f);
-      });
+      const strip = slides(list, "th-strip", i === 0 ? c.pager : pager(list.length));
+      [...strip.children].forEach((f) => fit(f, f.firstChild, 0.56, 1.91, "3 / 4"));
       main.append(strip);
     }
     const st = i === 0 ? c.st : {};
@@ -329,28 +477,6 @@ function mockThreads(c) {
 
 // ---------- Instagram ----------
 
-function slides(c, cls, onIndex) {
-  const track = el("div", cls);
-  c.media.forEach((m) => {
-    const s = el("div", "nw-slide");
-    s.append(media(m));
-    track.append(s);
-  });
-  if (c.media.length > 1) {
-    let idx = 0;
-    track.addEventListener("scroll", () => {
-      const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
-      if (i !== idx) { idx = i; onIndex(i); }
-    }, { passive: true });
-  }
-  return track;
-}
-function dots(n, cls) {
-  const d = el("div", cls);
-  for (let i = 0; i < n; i++) d.append(el("i", i === 0 ? "on" : ""));
-  return { node: d, set: (k) => d.querySelectorAll("i").forEach((x, j) => x.classList.toggle("on", j === k)) };
-}
-
 function mockInstagram(c) {
   if (c.story) return igStory(c);
   if (c.reel) return vertical(c, "ig");
@@ -362,11 +488,10 @@ function mockInstagram(c) {
   let dd = null;
   if (n) {
     const wrap = el("div", "ig-media");
-    const badge = el("span", "ig-count", `1/${n}`);
-    dd = n > 1 ? dots(n, "ig-dots") : null;
-    const track = slides(c, "ig-track", (i) => { badge.textContent = `${i + 1}/${n}`; dd.set(i); });
+    dd = n > 1 ? dots(c.pager, "ig-dots") : null;
+    const track = slides(c.media, "ig-track", c.pager);
     wrap.append(track);
-    if (n > 1) wrap.append(badge);
+    if (n > 1) wrap.append(counterOf(c.pager, "ig-count"));
     if (c.video && n === 1) wrap.append(playBadge());
     // Instagram crops every slide to the first one's shape, between 4:5 and 1.91:1.
     fit(wrap, track.querySelector("img,video") || track, 0.8, 1.91, "4 / 5");
@@ -375,7 +500,7 @@ function mockInstagram(c) {
   const bar = el("div", "ig-actions");
   bar.append(action(G.heart, num(c.st.likes)), action(G.bubble, num(c.st.comments)), action(G.repost, ""),
     action(G.plane, num(c.st.shares)));
-  if (dd) bar.append(dd.node);
+  if (dd) bar.append(dd);
   bar.append(action(G.bookmark, "", "ig-save"));
   root.append(bar);
   const t = c.pp.texts[0];
@@ -392,10 +517,11 @@ function mockInstagram(c) {
 function igStory(c) {
   const root = el("div", "nw vt vt-story");
   const stage = el("div", "vt-stage");
-  if (c.media[0]) stage.append(media(c.media[0]));
+  if (c.media.length) stage.append(slides(c.media, "vt-track", c.pager, fullScreen));
   root.append(stage, el("div", "vt-shade top"));
   const bars = el("div", "st-bars");
-  (c.media.length ? c.media : [0]).forEach((_, i) => bars.append(el("i", i === 0 ? "on" : "")));
+  (c.media.length ? c.media : [0]).forEach((_, i) => bars.append(el("i", i === c.pager.i ? "on" : "")));
+  c.pager.on((i) => [...bars.children].forEach((b, j) => b.classList.toggle("on", j === i)));
   const head = el("div", "st-head");
   head.append(avatar(c, 32), el("b", "", bare(c.handle)), el("span", "st-time", stamp(c, "compact")), el("span", "nw-flex"),
     ic(G.more), ic(G.close));
@@ -411,11 +537,8 @@ function vertical(c, net) {
   const root = el("div", `nw vt vt-${net}`);
   const n = c.media.length;
   const stage = el("div", "vt-stage");
-  let dd = null;
-  if (n > 1) {
-    dd = dots(n, "vt-dots");
-    stage.append(slides(c, "vt-track", (i) => dd.set(i)));
-  } else if (n) stage.append(media(c.media[0]));
+  if (n) stage.append(slides(c.media, "vt-track", c.pager, fullScreen));
+  if (n === 1 && c.video && !isVid(c.media[0])) stage.append(playBadge());
   root.append(stage, el("div", "vt-shade top"), el("div", "vt-shade"));
 
   const top = el("div", "vt-top");
@@ -427,9 +550,9 @@ function vertical(c, net) {
 
   if (net === "tt") {
     const tabs = el("div", "tt-tabs");
-    tabs.append(el("span", "", NT.following), el("b", "", NT.forYou));
-    top.append(el("span", "nw-flex"), tabs, el("span", "nw-flex tt-search"));
-    top.lastChild.append(ic(G.search));
+    tabs.append(el("span", "", NT.explore), el("span", "", NT.following), el("b", "", NT.forYou));
+    top.append(ic(G.live), tabs, ic(G.search));
+    if (n > 1) root.append(counterOf(c.pager, "tt-count"));
     const av = el("span", "tt-av");
     const plus = el("span", "tt-plus");
     plus.append(ic(G.plus));
@@ -444,7 +567,7 @@ function vertical(c, net) {
     rail.append(disc);
     info.append(el("b", "vt-name", bare(c.handle)));
     if (c.pp.title && c.pp.title.text) info.append(el("b", "tt-title", c.pp.title.text));
-    if (t.text) info.append(folded(t.text, { cls: "vt-cap", fold: 70, more: NT.more, ell: "… " }));
+    if (t.text) info.append(folded(t.text, { cls: "vt-cap", fold: 62, more: NT.more, ell: "… " }));
     const mus = el("div", "vt-audio");
     mus.append(ic(G.music), el("span", "", `${NT.sound} - ${bare(c.handle)}`));
     info.append(mus);
@@ -463,7 +586,6 @@ function vertical(c, net) {
     info.append(who);
     const title = (c.pp.title && c.pp.title.text) || t.text;
     if (title) info.append(el("div", "yt-stitle", title));
-    root.append(el("div", "yt-progress"));
   } else { // Instagram Reels and Facebook Reels
     const brand = el("b", "vt-brand", NT.reels);
     brand.append(ic(G.chevron));
@@ -490,8 +612,8 @@ function vertical(c, net) {
     mus.append(ic(G.music), el("span", "", `${bare(c.handle)} · ${NT.audio}`));
     info.append(mus);
   }
-  if (dd) info.prepend(dd.node);
   root.append(top, rail, info);
+  if (n > 1) root.append(dots(c.pager, "vt-dots"));
   return root;
 }
 
@@ -585,12 +707,10 @@ function mockLinkedIn(c) {
 
 // The images sent as one PDF document: LinkedIn shows it as a swipeable carousel under its title.
 function liDocument(c) {
-  const n = c.media.length;
   const box = el("div", "li-doc");
   const head = el("div", "li-doc-head");
-  const page = el("span", "li-doc-page", `1 / ${n}`);
-  head.append(el("b", "", c.pp.document.title), page);
-  const track = slides(c, "li-doc-track", (i) => { page.textContent = `${i + 1} / ${n}`; });
+  head.append(el("b", "", c.pp.document.title), counterOf(c.pager, "li-doc-page", " / "));
+  const track = slides(c.media, "li-doc-track", c.pager);
   fit(track, track.querySelector("img") || track, 0.8, 1.91, "4 / 5");
   box.append(head, track);
   return box;
@@ -607,16 +727,12 @@ function mockTikTok(c) {
 function mockYouTube(c) {
   if (c.short) return vertical(c, "yt");
   const root = el("div", "nw nw-yt");
-  const player = el("div", "yt-player");
+  const box = el("div", "yt-player");
   if (c.media[0]) {
-    const n = media(c.media[0]);
-    player.append(n);
-    // A vertical video of 3 minutes or less is a Short: switch to the Shorts player once its shape is known.
-    if (isVid(c.media[0])) natural(n, (r) => { if (r < 0.8 && root.isConnected) root.replaceWith(vertical({ ...c, short: true }, "yt")); });
-    if (!isVid(c.media[0])) player.append(playBadge("yt-big"));
+    box.append(player(c.media[0]));
+    if (!isVid(c.media[0])) box.append(playBadge("yt-big"));
   }
-  player.append(el("div", "yt-bar"));
-  root.append(player);
+  root.append(box);
   const info = el("div", "yt-info");
   const title = (c.pp.title && c.pp.title.text) || "";
   info.append(el("div", "yt-title", title));
@@ -648,48 +764,112 @@ function mockYouTube(c) {
   return root;
 }
 
-// ---------- entry point ----------
+// ---------- the post in its app ----------
 
 const MOCKS = { x: mockX, threads: mockThreads, instagram: mockInstagram, facebook: mockFacebook,
   "linkedin-page": mockLinkedIn, tiktok: mockTikTok, youtube: mockYouTube };
 
-// The post drawn like the network shows it, or null when Relay has no mockup for the network.
-function netMock(pp, tz, live) {
-  const acc = pp.account;
-  const fn = acc && MOCKS[acc.provider];
-  if (!fn) return null;
+// postContext is what the mockups draw from: null when Relay has no mockup for the network. short tells that a
+// YouTube video is a Short (only its shape says so when the option is not set).
+function postContext(pp, tz, pg, short) {
+  const acc = pp.account, net = acc && acc.provider;
+  if (!MOCKS[net]) return null;
   const opts = pp.post.options || {};
   const kind = String(opts.kind || "").toLowerCase();
   const mt = String(opts.media_type || "").toUpperCase();
   const vids = pp.media.filter(isVid).length;
+  const live = pp.post.status === "published";
   const c = {
-    pp, tz, live, kind,
-    name: acc.name || bare(acc.handle) || NET_NAMES[acc.provider],
+    pp, tz, live, net, pager: pg,
+    name: acc.name || bare(acc.handle) || NET_NAMES[net],
     handle: acc.handle || acc.name || "",
     av: pp.account_avatar || acc.avatar || "",
     st: (live && pp.stats) || {},
     media: pp.media,
     video: vids > 0 || ["video", "reel", "short"].includes(kind),
-    story: mt === "STORIES" || kind === "story",
-    reel: mt === "REELS" || kind === "reel" || opts.reel === true || (pp.media.length === 1 && vids === 1 && mt !== "STORIES"),
-    short: opts.shorts === true || kind === "short",
+    story: net === "instagram" && (mt === "STORIES" || kind === "story"),
+    short: net === "youtube" && (opts.shorts === true || kind === "short" || !!short),
   };
-  if (acc.provider === "facebook") c.reel = opts.reel === true || kind === "reel";
-  const wrap = el("div", "nwrap");
-  const drawn = fn(c);
-  wrap.append(drawn);
-  // Reels and stories are full-screen: the comments of a Facebook or Instagram post go under the mockup.
-  const net = { facebook: "fb", instagram: "ig" }[acc.provider];
-  if (net && pp.texts.length > 1 && drawn.classList.contains("vt")) {
-    const below = el("div", "nw nw-" + net);
-    below.append(metaComments(c, net));
-    wrap.append(below);
+  c.reel = net === "facebook" ? opts.reel === true || kind === "reel"
+    : net === "instagram" && !c.story && (mt === "REELS" || kind === "reel" || opts.reel === true || (pp.media.length === 1 && vids === 1));
+  c.full = net === "tiktok" || c.story || c.reel || c.short; // the post takes the whole screen
+  return c;
+}
+
+const drawPost = (c) => MOCKS[c.net](c);
+
+// The app's own bars around the post.
+function topBar(c) {
+  const bar = el("div", `ap-top ap-${c.net}`);
+  const row = el("div", "ap-row");
+  const logo = () => svg(ICONS[c.net], { filled: true, evenodd: true });
+  if (c.net === "instagram") row.append(ic(G.plus), logo(), ic(G.heart));
+  else if (c.net === "facebook") row.append(el("b", "ap-word", "facebook"), el("span", "nw-flex"), ic(G.plus), ic(G.search), ic(G.fbComment));
+  else if (c.net === "x") row.append(avatar(c, 32), logo(), ic(G.spark));
+  else if (c.net === "threads") row.append(logo());
+  else if (c.net === "linkedin-page") {
+    const find = el("span", "ap-find");
+    find.append(ic(G.search), el("span", "", NT.search));
+    row.append(avatar(c, 32), find, ic(G.liComment));
   }
-  const counts = [pp.title, ...pp.texts].filter(Boolean).map((t) => counter(t, live)).filter(Boolean);
-  if (counts.length) {
-    const row = el("div", "nw-counts");
-    row.append(...counts);
-    wrap.append(row);
+  bar.append(row);
+  if (c.net === "x") {
+    const tabs = el("div", "ap-tabs");
+    tabs.append(el("b", "", NT.forYouX), el("span", "", NT.following));
+    bar.append(tabs);
   }
-  return wrap;
+  return bar;
+}
+
+function tabBar(c) {
+  const TABS = {
+    tiktok: [["home", NT.home], ["people", NT.friends], "create", ["chat", NT.inbox], ["person", NT.me]],
+    instagram: [["home"], ["reels"], ["plane"], ["search"], "avatar"],
+    facebook: [["home", NT.home], ["watch", NT.reels], ["people", NT.friends], ["shop", NT.market], ["bell", NT.notifs], ["menu", NT.menu]],
+    x: [["home"], ["search"], ["spark"], ["bell"], ["mail"]],
+    threads: [["home"], ["search"], ["plus"], ["heart"], ["person"]],
+    "linkedin-page": [["home", NT.home], ["watch", NT.video], ["people", NT.network], ["bell", NT.notifs], ["bag", NT.jobs]],
+    youtube: [["home", NT.home], ["reels", NT.shorts], ["plus"], ["subs", NT.subs], ["person", NT.you]],
+  };
+  const on = c.reel || c.short ? 1 : 0;
+  const bar = el("div", `ap-bar ap-${c.net}`);
+  TABS[c.net].forEach((t, i) => {
+    const b = el("span", i === on ? "on" : "");
+    if (t === "create") b.append(el("i", "tt-create", "+"));
+    else if (t === "avatar") b.append(avatar(c, 25));
+    else { b.append(ic(G[t[0]], "", i === on && t[0] === "home")); if (t[1]) b.append(el("span", "", t[1])); }
+    bar.append(b);
+  });
+  return bar;
+}
+
+// phone draws the app on a real-size device (393 × 852 points); the page scales it. Its clock shows the time the
+// post goes out.
+function phone(c) {
+  const p = c.pp.post;
+  const at = p.published_at || p.scheduled_at || p.planned_at;
+  const clock = fmtIn(c.tz, at ? new Date(at) : new Date(), { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "");
+  const watch = c.net === "youtube" && !c.full;
+  const screen = el("div", `ph-screen nw nw-${{ x: "x", threads: "th", instagram: "ig", facebook: "fb", "linkedin-page": "li", youtube: "yt" }[c.net] || c.net}${c.full ? " full" : ""}${watch ? " watch" : ""}`);
+  if (!c.full && !watch) screen.append(topBar(c));
+  if (c.full) screen.append(drawPost(c));
+  else {
+    const feed = el("div", "ph-feed");
+    feed.append(drawPost(c));
+    for (let i = 0; i < 2; i++) { // the rest of the feed, in grey
+      const g = el("div", "nw-ghost");
+      for (const x of ["av", "l1", "l2", "box"]) g.append(el("i", x));
+      feed.append(g);
+    }
+    screen.append(feed);
+  }
+  if (!c.story && !watch) screen.append(tabBar(c));
+  const status = el("div", "ph-status");
+  const right = el("span", "ph-right");
+  right.append(ic("M3 18h1.5M8.2 18v-3.2M13.4 18v-6.6M18.6 18V7.5", "sig"), ic("M4 10.4a11.6 11.6 0 0 1 16 0M7 13.8a7.2 7.2 0 0 1 10 0M10.3 17.2a2.5 2.5 0 0 1 3.4 0", "wifi"), el("i", "bat"));
+  status.append(el("b", "", clock), el("i", "ph-island"), right);
+  screen.append(status, el("i", "ph-home"));
+  const dev = el("div", "ph");
+  dev.append(screen);
+  return dev;
 }

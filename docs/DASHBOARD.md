@@ -1,19 +1,30 @@
 # Dashboard, team and organizations
 
-A minimal, read-only dashboard at `https://<your-host>/ui/`, for you and your [team](#team):
+A minimal dashboard at `https://<your-host>/ui/` to see what is planned, judge it and approve it, for you and your
+[team](#team):
 
 - **Calendar**: week and day views of every post across networks. Drafts with a planned time (`planned_at`) show at
   that time with a dashed outline and a "Draft" label.
 - **Drafts**: every draft, dated or not, newest first. One card per `schedule_post` call, with each target network
   and the number of pre-flight problems.
-- **Preview** (tap any post): the whole group, one tab per account, laid out roughly the way each network shows it
-  (thread with a counter and the media of each post, Instagram caption cut, YouTube title and description, LinkedIn,
-  Facebook and Instagram post and comments, LinkedIn document carousel),
-  with every media in order (images, playable videos), the options, the planned or scheduled time in
-  `RELAY_TIMEZONE`, the status and errors, and the provider's pre-flight problems, run server-side.
+- **Preview** (tap any post): a full page with everything needed to say yes or no.
+  - *The slides*: a slideshow is laid out whole, every slide at once and as large as the screen allows. A click opens
+    a slide full size, with a download button.
+  - *The phone*: the post inside the network's own app, at the size of a real phone. Slides swipe with a finger, a
+    trackpad, a mouse drag, the arrows, the dots or the keyboard; videos play with their sound; captions fold and
+    unfold where the network cuts them; threads, comments and LinkedIn documents are drawn too. On a phone, the post
+    fills the screen.
+  - *The data*: title, caption, description, tags and hashtags, each with a copy button, the size, length and number
+    of the files, the options that have an effect, and the provider's pre-flight problems, run server-side.
+  - *The decision* (owners and admins): approve a draft at its planned time, give a date to one that has none, approve
+    the whole group at once, publish now after a confirmation, or put a scheduled post back to draft. A post with
+    problems cannot be approved, nor one that was edited since it was opened: the new version shows first.
 
-It cannot publish, approve or edit anything: approve drafts with `approve_post` (or `POST /v1/posts/{id}/approve`).
-What it changes: the **Accounts** sheet connects and reconnects social accounts (see
+  `J` / `K` go to the next / previous post, `←` / `→` move the slides, `Esc` closes. The page has its own address
+  (`/ui/#post=<post id>`), so a post can be shared with the team. Times are in `RELAY_TIMEZONE`.
+
+It cannot edit, delete or reply: that stays with the tools (`update_post`, `delete_post`, `reply_comment`).
+What else it changes: the **Accounts** sheet connects and reconnects social accounts (see
 [Connect accounts](CONNECT_ACCOUNTS.md)), the **Apps** sheet (header button) lists the agents connected with OAuth (name, access, who
 approved, date, last use) and revokes them; the **Team** sheet manages members.
 Media are served through Relay at `/media/`, so previews work with a private bucket.
@@ -33,8 +44,8 @@ Invite people by email and give each a role:
 | --- | --- | --- | --- |
 | `owner` | everything | full access or drafts only | manage everyone, make owners |
 | `admin` | everything | full access or drafts only | manage admins, editors, viewers |
-| `editor` | everything (read) | drafts only, like `RELAY_DRAFT_TOKEN`: create and edit drafts, never publish, approve or connect accounts | |
-| `viewer` | everything (read) | cannot approve apps | |
+| `editor` | everything (read, no approval) | drafts only, like `RELAY_DRAFT_TOKEN`: create and edit drafts, never publish, approve or connect accounts | |
+| `viewer` | everything (read, no approval) | cannot approve apps | |
 
 1. Set `RELAY_RESEND_API_KEY` and `RELAY_EMAIL_FROM` (a domain verified in Resend), and `RELAY_OWNER_EMAIL`.
 2. Owners and admins invite from the **Team** sheet (email + role), or with `invite_member`. The invitee gets a
@@ -53,7 +64,8 @@ Rules and protections:
 - Links and codes are random, single use, stored as SHA-256 only, and never logged. Emails are short HTML + text,
   in English or French, with no images or tracking pixels, and never contain the API token. Resend's own click
   tracking, if enabled on the sending domain, rewrites links: keep it off for the Relay sender.
-- Member changes, invitations and logins (with the method) are logged and kept in the `audit_log` table.
+- Member changes, invitations, logins (with the method) and the decisions on posts are logged and kept in the
+  `audit_log` table.
 
 Upgrading from a single-owner instance: on start, existing passkeys, open sessions and OAuth apps are attached to a
 new `owner` member (with `RELAY_OWNER_EMAIL` as its email, if set; else set it later with `update_member`).
