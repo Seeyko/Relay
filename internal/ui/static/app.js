@@ -1,6 +1,6 @@
 "use strict";
-// Relay dashboard: passkey or email login, a read-only calendar, the drafts list, a full post preview, the
-// connected apps, the team and the social accounts (connect / reconnect with each network).
+// Relay dashboard: passkey or email login, the calendar, the drafts list, the connected apps, the team and the
+// social accounts (connect / reconnect with each network). The post preview is in preview.js.
 // Every value from the API is rendered with textContent (never innerHTML).
 
 const $ = (id) => document.getElementById(id);
@@ -8,14 +8,9 @@ const FR = (navigator.language || "").toLowerCase().startsWith("fr");
 const T = FR
   ? { signIn: "Se connecter", addKey: "Ajouter une clé", token: "Jeton API", create: "Créer", week: "Semaine", day: "Jour",
       empty: "Rien de prévu", cancelled: "Annulé.", failed: "Échec", unsupported: "Ce navigateur ne gère pas les passkeys.", stuck: "La clé n'a pas répondu. Réessayez, ou recevez un lien par email.",
-      added: "Clé ajoutée.", dup: "Cette clé existe déjà.", open: "Ouvrir",
-      drafts: "Brouillons", draft: "Brouillon", noDrafts: "Aucun brouillon", noDate: "Sans date", plannedFor: "Prévu le",
-      scheduledFor: "Programmé le", publishedAt: "Publié le", failedAt: "Échec, prévu le", publishing: "Publication en cours",
-      scheduled: "Programmé", published: "Publié", failedS: "Échec", problems: "À corriger avant publication", error: "Erreur",
-      attempts: "tentatives", nextTry: "prochain essai", media: "Médias", options: "Options", details: "Détails", more: "plus",
-      comment: "Commentaire", title: "Titre", description: "Description", caption: "Légende", local: "heure locale",
-      created: "Créé", updated: "Modifié", post: "Post", group: "Groupe", missing: "média introuvable", close: "Fermer",
-      readOnly: "Lecture seule · approbation par approve_post", yes: "oui", no: "non", load: "Chargement impossible",
+      added: "Clé ajoutée.", dup: "Cette clé existe déjà.",
+      drafts: "Brouillons", draft: "Brouillon", noDrafts: "Aucun brouillon", noDate: "Sans date",
+      missing: "média introuvable", close: "Fermer", load: "Chargement impossible",
       apps: "Apps", noApps: "Aucune app connectée", full: "Accès complet", draftsOnly: "Brouillons", lastUsed: "utilisée",
       revoke: "Révoquer", email: "Email", sendLink: "Recevoir un lien", sent: "Lien envoyé, vérifiez vos emails.",
       join: "Rejoindre", name: "Votre nom", continue: "Continuer", badLink: "Lien invalide ou expiré.",
@@ -25,19 +20,12 @@ const T = FR
       accounts: "Comptes", reconnect: "Reconnecter", synced: "Synchro", syncFailed: "Échec de synchro", neverSynced: "Jamais synchronisé", connectNet: "Connecter un réseau", noAccounts: "Aucun compte",
       redirects: "URI de redirection", noNetworks: "Aucune connexion réseau configurée",
       allOrgs: "Toutes les organisations", orgs: "Organisations", newOrg: "Nouvelle organisation", rename: "Renommer",
-      connectIn: "Dans l'organisation", copy: "Copier", copied: "Copié", copyAll: "Tout", copyTitle: "À copier",
-      hashtags: "Hashtags", tags: "Tags", body: "Texte", copyFail: "Copie impossible",
-      tiktokInbox: "TikTok ne reçoit pas la légende d'une vidéo envoyée dans la boîte de réception : copie-la et colle-la dans l'app." }
+      connectIn: "Dans l'organisation" }
   : { signIn: "Sign in", addKey: "Add a key", token: "API token", create: "Create", week: "Week", day: "Day",
       empty: "Nothing planned", cancelled: "Cancelled.", failed: "Failed", unsupported: "This browser doesn't support passkeys.", stuck: "The passkey didn't answer. Try again, or get a link by email.",
-      added: "Key added.", dup: "This key already exists.", open: "Open",
-      drafts: "Drafts", draft: "Draft", noDrafts: "No drafts", noDate: "No date", plannedFor: "Planned for",
-      scheduledFor: "Scheduled for", publishedAt: "Published", failedAt: "Failed, was due", publishing: "Publishing",
-      scheduled: "Scheduled", published: "Published", failedS: "Failed", problems: "Fix before publishing", error: "Error",
-      attempts: "attempts", nextTry: "next try", media: "Media", options: "Options", details: "Details", more: "more",
-      comment: "Comment", title: "Title", description: "Description", caption: "Caption", local: "your time",
-      created: "Created", updated: "Updated", post: "Post", group: "Group", missing: "media not found", close: "Close",
-      readOnly: "Read-only · approve with approve_post", yes: "yes", no: "no", load: "Could not load",
+      added: "Key added.", dup: "This key already exists.",
+      drafts: "Drafts", draft: "Draft", noDrafts: "No drafts", noDate: "No date",
+      missing: "media not found", close: "Close", load: "Could not load",
       apps: "Apps", noApps: "No connected apps", full: "Full access", draftsOnly: "Drafts only", lastUsed: "used",
       revoke: "Revoke", email: "Email", sendLink: "Email me a link", sent: "Link sent, check your inbox.",
       join: "Join", name: "Your name", continue: "Continue", badLink: "This link is invalid or expired.",
@@ -47,9 +35,7 @@ const T = FR
       accounts: "Accounts", reconnect: "Reconnect", synced: "Synced", syncFailed: "Sync failed", neverSynced: "Never synced", connectNet: "Connect a network", noAccounts: "No accounts",
       redirects: "Redirect URIs", noNetworks: "No network sign-in configured",
       allOrgs: "All organizations", orgs: "Organizations", newOrg: "New organization", rename: "Rename",
-      connectIn: "In organization", copy: "Copy", copied: "Copied", copyAll: "All", copyTitle: "To copy",
-      hashtags: "Hashtags", tags: "Tags", body: "Text", copyFail: "Could not copy",
-      tiktokInbox: "TikTok does not receive the caption of a video sent to the inbox: copy it and paste it in the app." };
+      connectIn: "In organization" };
 const NET_NAMES = { x: "X", instagram: "Instagram", facebook: "Facebook", threads: "Threads", "linkedin-page": "LinkedIn",
   youtube: "YouTube", tiktok: "TikTok", website: "Website" };
 
@@ -328,6 +314,11 @@ const fRange = new Intl.DateTimeFormat(L, { day: "numeric", month: "short" });
 const fCompact = new Intl.NumberFormat(L, { notation: "compact", maximumFractionDigits: 1 });
 const fShort = new Intl.DateTimeFormat(L, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
+// A date in the time zone of the instance, not of the browser.
+function fmtIn(tz, d, opts) {
+  try { return new Intl.DateTimeFormat(L, { ...opts, timeZone: tz }).format(d); } catch { return new Intl.DateTimeFormat(L, opts).format(d); }
+}
+
 const showDay = () => mobile.matches || state.view === "day";
 
 // ---------- data ----------
@@ -522,257 +513,7 @@ function renderDay() {
   return box;
 }
 
-function safeURL(u) {
-  try { const x = new URL(u); return x.protocol === "https:" || x.protocol === "http:" ? x.href : null; } catch { return null; }
-}
-
-// ---------- preview ----------
-// One post group: a tab per account, the post laid out roughly like the network, its stats once published.
-
-function fmtIn(tz, d, opts) {
-  try { return new Intl.DateTimeFormat(L, { ...opts, timeZone: tz }).format(d); } catch { return new Intl.DateTimeFormat(L, opts).format(d); }
-}
-const SHORT_OPTS = { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" };
-
-function whenText(post, tz) {
-  const at = post.status === "draft" ? post.planned_at : post.status === "published" ? post.published_at : post.scheduled_at;
-  if (!at) return post.status === "draft" ? T.noDate : "";
-  return fmtIn(tz, new Date(at), SHORT_OPTS);
-}
-
-function statusPill(status) {
-  const label = { draft: T.draft, scheduled: T.scheduled, publishing: T.publishing, failed: T.failedS }[status];
-  return label ? el("span", "pill " + status, label) : null;
-}
-
-// A character counter only matters before publishing, and only near the limit.
-function counter(t, live) {
-  if (live || !t.limit || t.count < t.limit * 0.8) return null;
-  return el("span", "count" + (t.count > t.limit ? " over" : ""), `${t.count}/${t.limit}`);
-}
-
-function foldedText(t, cls) {
-  const box = el("div", cls);
-  const chars = Array.from(t.text);
-  let cut = t.fold || 0;
-  const nl = chars.indexOf("\n");
-  if (cut && nl >= 0 && nl < cut) cut = nl;
-  if (cut >= chars.length) cut = 0;
-  if (cut && cut === t.fold) {
-    const sp = chars.slice(0, cut).lastIndexOf(" ");
-    if (sp > cut - 25) cut = sp;
-  }
-  if (!cut) { box.textContent = t.text; return box; }
-  const more = el("button", "more", `… ${T.more}`);
-  more.type = "button";
-  more.addEventListener("click", () => { box.replaceChildren(document.createTextNode(t.text)); });
-  box.append(el("span", "", chars.slice(0, cut).join("").trimEnd()), more);
-  return box;
-}
-
-function mediaEl(m) {
-  if (m.missing) return el("div", "m-missing", T.missing);
-  if ((m.mime || "").startsWith("video/")) {
-    const v = el("video"); v.src = m.path; v.controls = true; v.preload = "metadata"; v.playsInline = true;
-    return v;
-  }
-  const i = el("img"); i.src = m.path; i.alt = ""; i.decoding = "async";
-  return i;
-}
-
-function carousel(media) {
-  const g = el("div", "pv-media");
-  media.forEach((m, i) => {
-    const f = el("figure");
-    f.append(mediaEl(m));
-    if (media.length > 1) f.append(el("span", "idx", `${i + 1}/${media.length}`));
-    g.append(f);
-  });
-  return g;
-}
-
-function textEl(t, cls, live) {
-  const box = el("div", "mk-block");
-  box.append(t.fold ? foldedText(t, cls) : el("div", cls, t.text));
-  const c = counter(t, live);
-  if (c) box.append(c);
-  return box;
-}
-
-function mock(pp, live) {
-  const m = el("div", "mock " + pp.layout);
-  const title = () => pp.title && m.append(textEl(pp.title, "mk-title", live));
-  switch (pp.layout) {
-    case "thread":
-      pp.texts.forEach((t, i) => {
-        const item = el("div", "mk-item");
-        item.append(textEl(t, "mk-text", live));
-        const pm = i === 0 ? pp.media : t.media || [];
-        if (pm.length) item.append(carousel(pm));
-        m.append(item);
-      });
-      break;
-    case "post_comments":
-      pp.texts.forEach((t, i) => {
-        if (i === 0) { m.append(textEl(t, "mk-text", live)); if (pp.media.length) m.append(carousel(pp.media)); return; }
-        const c = el("div", "mk-comment");
-        c.append(textEl(t, "mk-text", live));
-        m.append(c);
-      });
-      break;
-    case "article":
-      if (pp.media.length) m.append(carousel(pp.media));
-      if (pp.title) m.append(el("h2", "mk-h", pp.title.text));
-      pp.texts.forEach((t) => m.append(textEl(t, "mk-text md", live)));
-      break;
-    default: // caption and video: visual first, then title and text
-      if (pp.media.length) m.append(carousel(pp.media));
-      title();
-      pp.texts.forEach((t) => m.append(textEl(t, "mk-text", live)));
-  }
-  return m;
-}
-
-function statsRow(st) {
-  if (!st) return null;
-  const row = el("div", "stats");
-  const add = (k, icon) => {
-    if (st[k] === undefined) return;
-    const s = el("span", "stat");
-    s.append(svg(icon), el("b", "", fCompact.format(st[k])));
-    row.append(s);
-  };
-  add("views", EYE_ICON); add("likes", HEART_ICON); add("comments", COMMENT_ICON); add("shares", SHARE_ICON); add("saves", SAVE_ICON);
-  if (st.engagement_rate) row.append(el("span", "stat rate", `${(st.engagement_rate * 100).toFixed(1)} %`));
-  return row.childElementCount ? row : null;
-}
-
-function renderAccount(pp, tz) {
-  const p = pp.post;
-  const live = p.status === "published";
-  const prov = pp.account && pp.account.provider;
-  const box = el("div", "pv-acc");
-  box.style.setProperty("--net", netColor({ provider: prov }));
-  const drawn = netMock(pp, tz, live);
-
-  // The network mockup carries the name, the time and the counters; around it only what it cannot show.
-  const head = el("div", "pv-head" + (drawn ? " slim" : ""));
-  if (!drawn) head.append(netIcon({ provider: prov }));
-  if (!drawn && pp.account_avatar) {
-    const av = el("img", "pv-av");
-    av.src = pp.account_avatar; av.alt = ""; av.decoding = "async";
-    av.addEventListener("error", () => av.remove(), { once: true });
-    head.append(av);
-  }
-  const name = el("div", "pv-name");
-  if (!drawn) name.append(el("b", "", pp.account && pp.account.handle ? "@" + pp.account.handle : NET_NAMES[prov] || prov || "?"));
-  const when = whenText(p, tz);
-  if (when) name.append(el("span", "", when));
-  head.append(name);
-  const st = pp.stats || {};
-  if (drawn && st.views > 0) {
-    const v = el("span", "stat");
-    v.append(svg(EYE_ICON), el("b", "", fCompact.format(st.views)));
-    head.append(v);
-  }
-  if (drawn && st.engagement_rate) head.append(el("span", "stat rate", `${(st.engagement_rate * 100).toFixed(1)} %`));
-  const pill = statusPill(p.status);
-  if (pill) head.append(pill);
-  box.append(head);
-
-  if (pp.problems.length) {
-    const ul = el("ul", "pv-problems");
-    pp.problems.forEach((x) => ul.append(el("li", "", x)));
-    box.append(ul);
-  }
-  if (p.error) box.append(el("p", "pv-err", p.error));
-  if (drawn) box.append(drawn);
-  else {
-    const sr = statsRow(pp.stats);
-    if (sr) box.append(sr);
-    box.append(mock(pp, live));
-  }
-  const cp = copyPanel(pp);
-  if (cp) box.append(cp);
-  return box;
-}
-
-// ---------- copy ----------
-// Every text of the post, ready to paste by hand: the network may not receive it (TikTok inbox videos) or
-// the post is made in the app.
-
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { /* not a secure context, or denied */ }
-  const ta = el("textarea");
-  ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-  (document.querySelector("dialog[open]") || document.body).append(ta);
-  ta.select();
-  let ok = false;
-  try { ok = document.execCommand("copy"); } catch { /* old browser */ }
-  ta.remove();
-  return ok;
-}
-
-function copyBtn(text) {
-  const b = el("button", "cp-btn");
-  b.type = "button";
-  const idle = () => { b.replaceChildren(svg(COPY_ICON), el("span", "", T.copy)); b.classList.remove("done", "fail"); };
-  idle();
-  let timer;
-  b.addEventListener("click", async () => {
-    const ok = await copyText(text);
-    clearTimeout(timer);
-    b.classList.toggle("done", ok); b.classList.toggle("fail", !ok);
-    b.replaceChildren(svg(ok ? CHECK_ICON : WARN_ICON), el("span", "", ok ? T.copied : T.copyFail));
-    timer = setTimeout(idle, 1600);
-  });
-  return b;
-}
-
-const HASHTAG = /#[\p{L}\p{N}_]+/gu;
-
-function hashtags(texts) {
-  const seen = new Set(), out = [];
-  texts.forEach((t) => (t.match(HASHTAG) || []).forEach((h) => { const k = h.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(h); } }));
-  return out;
-}
-
-// tiktokInboxVideo: TikTok's inbox upload of a video takes the file only, so the caption never reaches TikTok.
-function tiktokInboxVideo(pp) {
-  const o = pp.post.options || {};
-  return pp.account && pp.account.provider === "tiktok" && o.posting_mode === "inbox" && String(o.media_type || "").toUpperCase() !== "PHOTO";
-}
-
-function copyPanel(pp) {
-  const rows = [];
-  const label = (l) => T[l] || l;
-  if (pp.title && pp.title.text.trim()) rows.push([T.title, pp.title.text]);
-  const texts = pp.texts.filter((t) => t.text.trim());
-  texts.forEach((t, i) => {
-    const n = texts.length > 1 && texts.filter((x) => x.label === t.label).length > 1 ? ` ${texts.slice(0, i + 1).filter((x) => x.label === t.label).length}` : "";
-    rows.push([label(t.label) + n, t.text]);
-  });
-  const tags = hashtags(texts.map((t) => t.text));
-  if (tags.length) rows.push([T.hashtags, tags.join(" ")]);
-  const yt = (pp.post.options || {}).tags;
-  if (Array.isArray(yt) && yt.length) rows.push([T.tags, yt.join(", ")]);
-  if (!rows.length) return null;
-  if (texts.length > 1 || (pp.title && texts.length)) {
-    rows.push([T.copyAll, [pp.title && pp.title.text, ...texts.map((t) => t.text)].filter(Boolean).join("\n\n")]);
-  }
-
-  const box = el("section", "pv-copy");
-  box.append(el("h3", "", T.copyTitle));
-  if (tiktokInboxVideo(pp)) box.append(el("p", "cp-note", T.tiktokInbox));
-  rows.forEach(([name, text]) => {
-    const row = el("div", "cp-row");
-    const info = el("div", "cp-info");
-    info.append(el("b", "", name), el("span", "", text));
-    row.append(info, copyBtn(text));
-    box.append(row);
-  });
-  return box;
-}
+// ---------- the sheet ----------
 
 // The page behind the sheet must not scroll (iOS scrolls the body through a modal dialog).
 let lockedY = 0;
@@ -785,61 +526,6 @@ function lockPage() {
 function unlockPage() {
   document.body.style.position = document.body.style.top = document.body.style.left = document.body.style.right = "";
   window.scrollTo(0, lockedY);
-}
-
-async function openPreview(p) {
-  const dlg = $("preview");
-  const body = $("preview-body");
-  const top = el("div", "pv-top");
-  const tabs = el("div", "pv-tabs");
-  tabs.setAttribute("role", "tablist");
-  const actions = el("div", "pv-actions");
-  const link = p.remote_url && safeURL(p.remote_url);
-  if (link) {
-    const a = el("a", "icon"); a.href = link; a.target = "_blank"; a.rel = "noopener noreferrer";
-    a.setAttribute("aria-label", T.open); a.append(svg(EXT_ICON));
-    actions.append(a);
-  }
-  const close = el("button", "icon"); close.type = "button"; close.setAttribute("aria-label", T.close); close.append(svg(CLOSE_ICON));
-  close.addEventListener("click", () => dlg.close());
-  actions.append(close);
-  top.append(tabs, actions);
-  const holder = el("div", "pv-body");
-  holder.append(el("div", "pv-loading"));
-  body.replaceChildren(top, holder);
-  if (!dlg.open) {
-    lockPage(); dlg.showModal();
-    // showModal focuses the first button (close), which draws a ring on touch screens: focus the sheet itself.
-    body.tabIndex = -1; body.focus({ preventScroll: true });
-  }
-
-  let data;
-  try { data = await api("posts/" + encodeURIComponent(p.id)); }
-  catch (e) {
-    if (e.status === 401) { dlg.close(); return showLogin(); }
-    holder.replaceChildren(el("p", "pv-err", `${T.load}: ${e.message}`));
-    return;
-  }
-  const tz = data.timezone || "UTC";
-  const posts = data.posts || [];
-  const show = (i) => {
-    holder.replaceChildren(renderAccount(posts[i], tz));
-    tabs.querySelectorAll("button").forEach((b, j) => b.setAttribute("aria-selected", i === j));
-    body.scrollTop = 0;
-  };
-  if (posts.length > 1) {
-    posts.forEach((pp, i) => {
-      const prov = pp.account && pp.account.provider;
-      const b = el("button", "tab" + (pp.problems.length ? " bad" : ""));
-      b.type = "button"; b.setAttribute("role", "tab");
-      b.setAttribute("aria-label", NET_NAMES[prov] || prov || "?");
-      b.style.setProperty("--net", netColor({ provider: prov }));
-      b.append(netIcon({ provider: prov }));
-      b.addEventListener("click", () => show(i));
-      tabs.append(b);
-    });
-  }
-  if (posts.length) show(0);
 }
 
 // ---------- connected apps (OAuth) ----------
@@ -1214,6 +900,7 @@ async function afterLogin() {
     $("team-btn").hidden = !me.team;
     $("accounts-btn").hidden = !me.accounts;
     renderOrgSwitch();
+    openFromHash();
   } catch { /* keep */ }
 }
 
@@ -1260,7 +947,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Close the sheet by tapping the backdrop.
   $("preview").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
-  $("preview").addEventListener("close", unlockPage);
+  $("preview").addEventListener("close", onPreviewClosed);
 
   // Swipe between days on touch screens.
   let sx = null, sy = null;
@@ -1292,6 +979,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (me.logged_in) {
       renderOrgSwitch();
       showApp();
+      openFromHash();
       // Back from a network sign-in (/connect/...): show the accounts.
       if (location.hash === "#accounts" && me.accounts) { history.replaceState(null, "", location.pathname); openAccounts(); }
       return;

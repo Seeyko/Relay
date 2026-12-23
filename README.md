@@ -32,7 +32,7 @@ alternative to tools like Postiz or Buffer.
 | --- | --- |
 | **One binary** | A static Go binary and a SQLite file. No Redis, no Postgres, no queue to run. |
 | **Agent-first** | Every feature is an MCP tool and a REST route. Agents connect with OAuth, no token to copy. |
-| **Human in the loop** | Drafts-only keys for sub-agents, pre-flight validation, and a read-only dashboard to preview before you approve. |
+| **Human in the loop** | Drafts-only keys for sub-agents, pre-flight validation, and a dashboard that shows each post as it will look, to approve it or not. |
 | **Your keys** | You create your own developer apps on each network. Relay never ships with shared API keys, and stores credentials encrypted (AES-256-GCM). |
 
 <div align="center">
@@ -57,8 +57,9 @@ alternative to tools like Postiz or Buffer.
 - **Comments**: read and reply from the same tools.
 - **Drafts and approval**: pre-flight validation (character limits, media rules) and a drafts-only API key, so a
   sub-agent can prepare everything and a human approves.
-- **A dashboard to look, not to click**: calendar, drafts and a per-network preview of every post at `/ui/`, with
-  passkey sign-in. It cannot publish; approval stays an explicit call.
+- **A dashboard to judge and approve**: calendar, drafts and a full-page preview of every post at `/ui/`, with
+  passkey sign-in. Every slide at once, the post in a phone that swipes like the real app, every text ready to copy,
+  and one button to approve.
 - **Connect accounts with each network's own sign-in**, and reconnect in one click when a token expires.
 - **History import**: build a "my content" archive of an account, with each post's images and video covers.
 - **Any website as a channel**: a small open protocol to drive a site's blog (drafts, publish, translations,
@@ -129,7 +130,7 @@ The full list of tools is in [docs/MCP.md](docs/MCP.md), and every tool has a RE
 | [Configuration and deployment](docs/CONFIGURATION.md) | Environment variables, Docker, storage in an S3-compatible bucket, backups |
 | [Connectors](docs/CONNECTORS.md) | Per-network capabilities, credentials, threads and per-part media, options |
 | [Connect accounts](docs/CONNECT_ACCOUNTS.md) | "Connect with ..." sign-ins, redirect URIs and scopes per network |
-| [Dashboard, team and organizations](docs/DASHBOARD.md) | The read-only dashboard, passkeys, roles, invitations, organizations |
+| [Dashboard, team and organizations](docs/DASHBOARD.md) | Calendar, previews and approval, passkeys, roles, invitations, organizations |
 | [MCP](docs/MCP.md) | Tools, OAuth for agents, drafts-only keys, planned drafts, history import |
 | [REST API](docs/REST_API.md) | Every route and its equivalent tool, webhooks |
 | [Analytics](docs/ANALYTICS.md) | What `analyze` can answer, with examples |

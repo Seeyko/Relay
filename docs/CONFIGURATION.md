@@ -15,7 +15,7 @@
 | `RELAY_S3_ENDPOINT`, `RELAY_S3_BUCKET`, `RELAY_S3_ACCESS_KEY_ID`, `RELAY_S3_SECRET_ACCESS_KEY` | | Store media in an S3-compatible bucket (Cloudflare R2, S3, MinIO...) instead of `/data/media` |
 | `RELAY_S3_REGION` | `auto` | Bucket region (`auto` for R2) |
 | `RELAY_S3_PUBLIC_URL` | | Public base URL of the bucket (custom domain or r2.dev). Empty: the bucket stays private and Relay serves media at `/media/` |
-| `RELAY_UI` | `on` | `off` disables the read-only dashboard at `/ui/` |
+| `RELAY_UI` | `on` | `off` disables the dashboard at `/ui/` |
 | `RELAY_PASSKEY_REGISTRATION` | `on` | `off` refuses new passkeys, even with the API token (existing ones keep working) |
 | `RELAY_DEFAULT_ORG` | `Default` | Name of the first [organization](DASHBOARD.md#organizations), created on first start (existing accounts go there). Rename it later with `update_organization` |
 | `RELAY_OWNER_EMAIL` | | Email of the first owner (see [Team](DASHBOARD.md#team)). Fills an empty owner email; never replaces one |

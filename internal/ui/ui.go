@@ -1,5 +1,5 @@
-// Package ui serves Relay's dashboard: a week and day calendar of posts, the drafts, connected apps and the
-// team, behind passkey or email login.
+// Package ui serves Relay's dashboard: a week and day calendar of posts, the drafts, a full-page preview to
+// review and approve each post, connected apps and the team, behind passkey or email login.
 //
 // Security model:
 //   - Members sign in with a WebAuthn passkey (user verification required) or with a single-use sign-in link
@@ -10,9 +10,9 @@
 //     hash is stored. Sessions expire after SessionTTL. The member's role is read on every request.
 //   - State-changing calls are JSON POSTs checked against the expected Origin.
 //   - Strict CSP (no inline script), no framing, no caching of API responses.
-//   - Roles: viewers and editors read; owners and admins also manage the team, revoke any app and connect or
-//     reconnect social accounts with each network's sign-in (internal/connect). The dashboard never publishes,
-//     approves, edits or replies.
+//   - Roles: viewers and editors read; owners and admins also approve drafts and put scheduled posts back to
+//     draft (review.go), manage the team, revoke any app and connect or reconnect social accounts with each
+//     network's sign-in (internal/connect). The dashboard never edits a post, deletes one or replies.
 package ui
 
 import (
@@ -140,6 +140,8 @@ func (ui *UI) Register(mux *http.ServeMux) {
 	mux.Handle("GET /ui/api/calendar", ui.headers(ui.authed(ui.calendar)))
 	mux.Handle("GET /ui/api/drafts", ui.headers(ui.authed(ui.drafts)))
 	mux.Handle("GET /ui/api/posts/{id}", ui.headers(ui.authed(ui.preview)))
+	mux.Handle("POST /ui/api/posts/{id}/approve", ui.headers(ui.act(ui.admin(ui.approve).ServeHTTP)))
+	mux.Handle("POST /ui/api/posts/{id}/draft", ui.headers(ui.act(ui.admin(ui.backToDraft).ServeHTTP)))
 	mux.Handle("GET /ui/api/passkeys", ui.headers(ui.authed(ui.passkeys)))
 	if ui.Apps {
 		mux.Handle("GET /ui/api/apps", ui.headers(ui.authed(ui.apps)))
@@ -178,8 +180,13 @@ func (ui *UI) headers(next http.Handler) http.Handler {
 	})
 }
 
-// post accepts only same-origin JSON requests, rate-limited per client address.
-func (ui *UI) post(fn http.HandlerFunc) http.Handler {
+// post accepts only same-origin JSON requests, 20 a minute per client address: sign-in attempts and settings.
+func (ui *UI) post(fn http.HandlerFunc) http.Handler { return ui.guard("", 20, fn) }
+
+// act is post for the decisions of a signed-in member, who may go through many posts in a row.
+func (ui *UI) act(fn http.HandlerFunc) http.Handler { return ui.guard("act ", 120, fn) }
+
+func (ui *UI) guard(bucket string, perMinute int, fn http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Origin") != ui.origin {
 			jsonErr(w, http.StatusForbidden, "bad origin")
@@ -189,7 +196,7 @@ func (ui *UI) post(fn http.HandlerFunc) http.Handler {
 			jsonErr(w, http.StatusUnsupportedMediaType, "JSON only")
 			return
 		}
-		if !ui.allow(clientIP(r)) {
+		if !ui.allow(bucket+clientIP(r), perMinute) {
 			jsonErr(w, http.StatusTooManyRequests, "too many attempts, wait a minute")
 			return
 		}
@@ -245,8 +252,8 @@ func (ui *UI) admin(fn http.HandlerFunc) http.Handler {
 	})
 }
 
-// allow is a sliding-window limit: 20 auth calls per minute per client address.
-func (ui *UI) allow(ip string) bool {
+// allow is a sliding-window limit: max calls per minute for a key (a client address, see guard).
+func (ui *UI) allow(key string, max int) bool {
 	ui.mu.Lock()
 	defer ui.mu.Unlock()
 	now := ui.now()
@@ -254,17 +261,17 @@ func (ui *UI) allow(ip string) bool {
 	if len(ui.limiter) > 4096 {
 		ui.limiter = map[string][]time.Time{}
 	}
-	kept := ui.limiter[ip][:0]
-	for _, t := range ui.limiter[ip] {
+	kept := ui.limiter[key][:0]
+	for _, t := range ui.limiter[key] {
 		if t.After(cut) {
 			kept = append(kept, t)
 		}
 	}
-	if len(kept) >= 20 {
-		ui.limiter[ip] = kept
+	if len(kept) >= max {
+		ui.limiter[key] = kept
 		return false
 	}
-	ui.limiter[ip] = append(kept, now)
+	ui.limiter[key] = append(kept, now)
 	return true
 }
 
@@ -357,6 +364,7 @@ func (ui *UI) me(w http.ResponseWriter, r *http.Request) {
 		out["user"] = meUser{ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role, Passkeys: u.Passkeys}
 		out["team"] = ui.Team != nil && isAdmin(u)
 		out["accounts"] = isAdmin(u)
+		out["approve"] = isAdmin(u)
 		// The organizations the member sees, for the header switcher.
 		ctx := r.Context()
 		if u.Role != store.RoleOwner {
