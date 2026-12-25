@@ -7,7 +7,7 @@
 | `facebook` | text, link, photos, video, Reels (Pages); extra thread parts as comments | reactions, comments, shares | read + reply | `page_id`, `page_access_token` |
 | `instagram` | image, carousel (up to 20), Reels, trial Reels, stories; extra thread parts as comments | likes, comments, views, reach, saves, shares | read + reply | `access_token` (Instagram Login, auto-refreshed) |
 | `threads` | text (500), image, video, carousel (2-20), threads (reply chains, media per part), replies, quotes, link attachment | views, likes, replies, reposts, quotes, shares; followers | read + reply | `access_token` (long-lived, auto-refreshed), optional `user_id` |
-| `youtube` | videos and Shorts (resumable upload) | views, likes, comments (+ YouTube Analytics) | read + reply | `client_id`, `client_secret`, `refresh_token` |
+| `youtube` | videos and Shorts (resumable upload), custom thumbnail (`thumbnail` option) | views, likes, comments (+ YouTube Analytics) | read + reply | `client_id`, `client_secret`, `refresh_token` |
 | `tiktok` | videos, photo posts (Content Posting API) | views, likes, comments, shares | not available in the public API | `client_key`, `client_secret`, `access_token`, `refresh_token` |
 | `website` | Markdown or HTML articles (published, draft or scheduled on the site); full blog management with the `site_*` tools (v2) | if the site supports it | if the site supports it | `base_url`, `token` |
 

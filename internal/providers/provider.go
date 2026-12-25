@@ -85,6 +85,9 @@ type PublishResult struct {
 	RemoteID  string   // id of the first post
 	RemoteIDs []string // all ids for a thread
 	URL       string
+	// Warnings are problems of a post that is published anyway (a YouTube custom thumbnail refused, say).
+	// Relay keeps the post published, does not retry it, and shows them in its error field.
+	Warnings []string
 }
 
 type Comment struct {

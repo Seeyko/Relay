@@ -558,12 +558,17 @@ func sentPending(p *store.Post) bool { return p.RemoteID != "" && len(p.RemoteID
 // Publish sends a post already marked "publishing" and records the outcome. The outcome is saved even
 // when ctx is cancelled (Relay stopping, timeout), so a post never stays "publishing".
 func (s *Service) Publish(ctx context.Context, p *store.Post) {
-	err := s.publish(ctx, p)
+	warnings, err := s.publish(ctx, p)
 	save, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	now := s.now()
 	if err == nil {
 		p.Status, p.Error, p.PublishedAt = store.StatusPublished, "", &now
+		if len(warnings) > 0 {
+			// The post is live: a side step failed (a YouTube thumbnail, say). Report it, never retry.
+			p.Error = "warning: " + strings.Join(warnings, "; ")
+			s.Log.Warn("published with warnings", "post", p.ID, "warnings", p.Error)
+		}
 		p.Attempts++
 		if uerr := s.Store.UpdatePost(save, p); uerr != nil {
 			s.Log.Error("save published post", "post", p.ID, "err", uerr)
@@ -630,18 +635,19 @@ func (s *Service) SweepStuck(ctx context.Context, olderThan time.Time) (int, err
 	return n, nil
 }
 
-func (s *Service) publish(ctx context.Context, p *store.Post) error {
+// publish sends p to its network. warnings are problems of a post that is nonetheless published.
+func (s *Service) publish(ctx context.Context, p *store.Post) (warnings []string, err error) {
 	acc, err := s.Store.GetAccount(ctx, p.AccountID)
 	if err != nil {
-		return fmt.Errorf("account %s: %w", p.AccountID, err)
+		return nil, fmt.Errorf("account %s: %w", p.AccountID, err)
 	}
 	cl, err := s.client(ctx, acc)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	files, err := s.partFiles(ctx, postPartMedia(p))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	req := providers.PublishRequest{Parts: p.Parts, Media: files[0], Options: p.Options}
 	if len(files) > 1 {
@@ -650,7 +656,7 @@ func (s *Service) publish(ctx context.Context, p *store.Post) error {
 	// validate can be skipped with force; media on a part the network cannot attach it to never can.
 	if f, ferr := providers.Get(acc.Provider); ferr == nil && !f.MediaPerPart {
 		if n := req.LaterMedia(); n > 0 {
-			return providers.Invalid(fmt.Sprintf("%s: part %d has media, but only the first part can carry media on this network", acc.Provider, n))
+			return nil, providers.Invalid(fmt.Sprintf("%s: part %d has media, but only the first part can carry media on this network", acc.Provider, n))
 		}
 	}
 	// The network already holds this post (its id was saved before an interruption): ask for the outcome,
@@ -658,13 +664,14 @@ func (s *Service) publish(ctx context.Context, p *store.Post) error {
 	if sentPending(p) {
 		r, ok := cl.(providers.Resumer)
 		if !ok {
-			return providers.Invalid(fmt.Sprintf("%s already received this post (%s): check it on the network", acc.Provider, p.RemoteID))
+			return nil, providers.Invalid(fmt.Sprintf("%s already received this post (%s): check it on the network", acc.Provider, p.RemoteID))
 		}
 		res, err := r.Resume(ctx, req, p.RemoteID)
 		if res != nil {
 			p.RemoteID, p.RemoteIDs, p.RemoteURL = res.RemoteID, res.RemoteIDs, res.URL
+			warnings = res.Warnings
 		}
-		return err
+		return warnings, err
 	}
 	// Save the network id as soon as the connector has one, so an interruption cannot lead to a re-upload.
 	req.OnSent = func(id string) {
@@ -693,8 +700,9 @@ func (s *Service) publish(ctx context.Context, p *store.Post) error {
 		res, err := cl.Publish(ctx, rest)
 		if res != nil {
 			p.RemoteIDs = append(p.RemoteIDs, res.RemoteIDs...)
+			warnings = res.Warnings
 		}
-		return err
+		return warnings, err
 	}
 	res, err := cl.Publish(ctx, req)
 	if res != nil {
@@ -702,8 +710,9 @@ func (s *Service) publish(ctx context.Context, p *store.Post) error {
 		if p.RemoteID == "" && len(res.RemoteIDs) > 0 {
 			p.RemoteID = res.RemoteIDs[0]
 		}
+		warnings = res.Warnings
 	}
-	return err
+	return warnings, err
 }
 
 // DeleteResult is what DeletePost did.

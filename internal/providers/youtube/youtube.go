@@ -37,6 +37,9 @@ const (
 	maxDescBytes      = 5000
 	maxTagsChars      = 500
 	shortsMaxDuration = 180 // seconds
+	maxThumbBytes     = 50 << 20
+	maxThumbMovies    = 2 << 20 // videos in the Movies category (id 30)
+	moviesCategory    = "30"
 	videoBatch        = 50  // ids per videos.list call
 	analyticsBatch    = 200 // ids per Analytics query (the API accepts up to 500)
 )
@@ -47,7 +50,10 @@ func init() {
 		Description: "YouTube via the Data API v3 and Analytics API v2 (OAuth 2.0, offline access). Scopes: youtube.upload, youtube.force-ssl, " +
 			"youtube.readonly, yt-analytics.readonly. Publishes exactly one video (resumable upload); the title is options.title or the first line " +
 			"of the text, the description is the text. Options: title, privacy_status (public|unlisted|private, default public), category_id, " +
-			"tags (list), made_for_kids (default false), notify_subscribers (default true), shorts (vertical video of 3 minutes or less; adds #Shorts). " +
+			"tags (list), made_for_kids (default false), notify_subscribers (default true), shorts (vertical video of 3 minutes or less; adds #Shorts), " +
+			"thumbnail (media id of a JPEG or PNG attached to the post with the video, 50 MiB max; an attached image is the thumbnail by default). " +
+			"The thumbnail is set after the upload (thumbnails.set, 50 units; for a Short, once processing succeeded); if YouTube refuses it " +
+			"(channel not allowed custom thumbnails...), the video stays published and the post error field holds a warning. " +
 			"Per-video views/likes/comments plus watch time, average view duration and subscribers gained (Analytics, best effort), " +
 			"subscriber/video/view counts, comments and replies, history import. Quota: 10,000 units/day; uploads have their own bucket; " +
 			"replies cost 50 units. A refresh token of an app in 'Testing' status expires after 7 days.",
@@ -86,6 +92,9 @@ type Client struct {
 	HC                                        *http.Client
 	// RetryWait is the base backoff between upload resume attempts (tests set it low).
 	RetryWait time.Duration
+	// ProcessingWait is how long Publish waits for a Short to finish processing before it sets the
+	// thumbnail, and ProcessingPoll the time between two checks (tests set them low).
+	ProcessingWait, ProcessingPoll time.Duration
 
 	creds   map[string]string
 	persist func(map[string]string) error
@@ -130,16 +139,61 @@ func buildMeta(req providers.PublishRequest) meta {
 	return m
 }
 
-func validate(req providers.PublishRequest) []string {
-	var errs []string
-	videos := 0
+func isVideo(f providers.MediaFile) bool {
+	return strings.HasPrefix(f.Mime, "video/") || f.Mime == "application/octet-stream"
+}
+
+// splitMedia returns the video, the thumbnail image (nil when none) and the media that are neither.
+func splitMedia(req providers.PublishRequest) (videos, images, other []providers.MediaFile) {
 	for _, f := range req.Media {
-		if strings.HasPrefix(f.Mime, "video/") || f.Mime == "application/octet-stream" {
-			videos++
+		switch {
+		case isVideo(f):
+			videos = append(videos, f)
+		case strings.HasPrefix(f.Mime, "image/"):
+			images = append(images, f)
+		default:
+			other = append(other, f)
 		}
 	}
-	if len(req.Media) != 1 || videos != 1 {
-		errs = append(errs, "YouTube posts take exactly one video")
+	return
+}
+
+// thumbnail returns the image to set as custom thumbnail: options.thumbnail names it, else the only image.
+func thumbnail(req providers.PublishRequest, images []providers.MediaFile) *providers.MediaFile {
+	id := stringOpt(req.Options["thumbnail"])
+	for i := range images {
+		if id == "" || images[i].ID == id {
+			return &images[i]
+		}
+	}
+	return nil
+}
+
+func validate(req providers.PublishRequest) []string {
+	var errs []string
+	videos, images, other := splitMedia(req)
+	if len(videos) != 1 || len(other) > 0 {
+		errs = append(errs, "YouTube posts take exactly one video (plus, optionally, one JPEG or PNG image as its thumbnail)")
+	}
+	if len(images) > 1 {
+		errs = append(errs, "YouTube posts take at most one image: the custom thumbnail of the video")
+	}
+	id := stringOpt(req.Options["thumbnail"])
+	th := thumbnail(req, images)
+	switch {
+	case id != "" && th == nil:
+		errs = append(errs, "YouTube options.thumbnail must be the id of an image attached to the post (attach the image with the video)")
+	case th != nil:
+		if th.Mime != "image/jpeg" && th.Mime != "image/png" {
+			errs = append(errs, "YouTube thumbnails must be JPEG or PNG (got "+th.Mime+")")
+		}
+		limit, what := int64(maxThumbBytes), "50 MiB"
+		if stringOpt(req.Options["category_id"]) == moviesCategory {
+			limit, what = maxThumbMovies, "2 MiB in the Movies category"
+		}
+		if th.Size > limit {
+			errs = append(errs, "YouTube thumbnails are limited to "+what)
+		}
 	}
 	if len(req.Parts) > 1 {
 		errs = append(errs, "YouTube does not support threads")
@@ -565,7 +619,8 @@ func (c *Client) Publish(ctx context.Context, req providers.PublishRequest) (*pr
 	if v, ok := req.Options["notify_subscribers"].(bool); ok {
 		q.Set("notifySubscribers", strconv.FormatBool(v))
 	}
-	v, err := c.upload(ctx, req.Media[0], q, body)
+	videos, images, _ := splitMedia(req)
+	v, err := c.upload(ctx, videos[0], q, body)
 	if err != nil {
 		return nil, err
 	}
@@ -579,7 +634,107 @@ func (c *Client) Publish(ctx context.Context, req providers.PublishRequest) (*pr
 	if m.Shorts {
 		u = "https://www.youtube.com/shorts/" + v.ID
 	}
-	return &providers.PublishResult{RemoteID: v.ID, RemoteIDs: []string{v.ID}, URL: u}, nil
+	res := &providers.PublishResult{RemoteID: v.ID, RemoteIDs: []string{v.ID}, URL: u}
+	if th := thumbnail(req, images); th != nil {
+		// The video is live: a thumbnail problem must never make Relay upload it again.
+		if w := c.applyThumbnail(ctx, v.ID, *th, m.Shorts); w != "" {
+			res.Warnings = append(res.Warnings, w)
+		}
+	}
+	return res, nil
+}
+
+// applyThumbnail sets the custom thumbnail of a video just uploaded and returns a warning ("" when it
+// worked). For a Short, YouTube applies it only once processing succeeded, so it waits for that first.
+func (c *Client) applyThumbnail(ctx context.Context, videoID string, f providers.MediaFile, short bool) string {
+	note := ""
+	if short {
+		switch st := c.waitProcessed(ctx, videoID); st {
+		case "succeeded":
+		case "failed", "terminated":
+			return "youtube: video processing " + st + ", the custom thumbnail was not set"
+		default:
+			if ctx.Err() != nil {
+				return "youtube: the custom thumbnail was not set: " + ctx.Err().Error()
+			}
+			note = "; processing had not finished, so YouTube may not apply it to the Short: check it in YouTube Studio"
+		}
+	}
+	if err := c.setThumbnail(ctx, videoID, f); err != nil {
+		msg := err.Error()
+		var he *providers.HTTPError
+		if errors.As(err, &he) {
+			msg = fmt.Sprintf("http %d", he.Status)
+			if r := reasonOf(he.Body); r != "" {
+				msg += " " + r
+			}
+		}
+		return "youtube: video published, but the custom thumbnail was not set (" + msg + "); set it in YouTube Studio, do not upload the video again"
+	}
+	if note != "" {
+		return "youtube: custom thumbnail sent" + note
+	}
+	return ""
+}
+
+// waitProcessed polls processingDetails until the video is processed or ProcessingWait runs out. It
+// returns the last processingStatus seen (processing, succeeded, failed, terminated, or "").
+func (c *Client) waitProcessed(ctx context.Context, videoID string) string {
+	wait, poll := c.ProcessingWait, c.ProcessingPoll
+	if wait <= 0 {
+		wait = 3 * time.Minute
+	}
+	if poll <= 0 {
+		poll = 10 * time.Second
+	}
+	deadline := time.Now().Add(wait)
+	status := ""
+	for {
+		var r struct {
+			Items []struct {
+				ProcessingDetails struct {
+					ProcessingStatus string `json:"processingStatus"`
+				} `json:"processingDetails"`
+			} `json:"items"`
+		}
+		if err := c.get(ctx, c.Base, "/youtube/v3/videos", url.Values{"part": {"processingDetails"}, "id": {videoID}}, &r); err == nil && len(r.Items) > 0 {
+			status = r.Items[0].ProcessingDetails.ProcessingStatus
+		}
+		switch status {
+		case "succeeded", "failed", "terminated":
+			return status
+		}
+		if !time.Now().Add(poll).Before(deadline) {
+			return status
+		}
+		select {
+		case <-ctx.Done():
+			return status
+		case <-time.After(poll):
+		}
+	}
+}
+
+// setThumbnail uploads the image with thumbnails.set (a media upload: the raw bytes, no JSON body).
+func (c *Client) setThumbnail(ctx context.Context, videoID string, f providers.MediaFile) error {
+	u := c.UploadBase + "/upload/youtube/v3/thumbnails/set?" + url.Values{"videoId": {videoID}, "uploadType": {"media"}}.Encode()
+	return c.doRaw(ctx, func() (*http.Request, error) {
+		rc, err := f.Open()
+		if err != nil {
+			return nil, err
+		}
+		r, err := http.NewRequestWithContext(ctx, "POST", u, rc)
+		if err != nil {
+			rc.Close()
+			return nil, err
+		}
+		r.ContentLength = f.Size
+		r.Header.Set("Content-Type", f.Mime)
+		return r, nil
+	}, func(resp *http.Response) error {
+		_, err := providers.ReadBody(resp)
+		return err
+	})
 }
 
 // upload runs the resumable upload protocol: an initial POST returns a session URI in Location,
