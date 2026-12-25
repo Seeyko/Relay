@@ -520,3 +520,168 @@ func TestParseDuration(t *testing.T) {
 		}
 	}
 }
+
+func image(id, mime string, data []byte) providers.MediaFile {
+	return providers.MediaFile{
+		ID: id, Filename: "thumb.jpg", Mime: mime, Size: int64(len(data)),
+		Open: func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil },
+	}
+}
+
+// uploadRoutes answers the resumable upload in one PUT with video id vid1.
+func (f *fake) uploadRoutes() {
+	f.routes["POST /upload/youtube/v3/videos"] = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", f.srv.URL+"/upload/session?upload_id=abc")
+	}
+	f.routes["PUT /upload/session"] = func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Content-Type") != "video/mp4" {
+			f.t.Errorf("the video upload sent %q, not the video", r.Header.Get("Content-Type"))
+		}
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.WriteHeader(201)
+		writeJSON(w, map[string]any{"id": "vid1", "status": map[string]any{"uploadStatus": "uploaded"}})
+	}
+}
+
+func TestPublishSetsCustomThumbnail(t *testing.T) {
+	f := newFake(t)
+	f.uploadRoutes()
+	thumb := []byte("\xff\xd8\xffJPEGDATA")
+	f.routes["POST /upload/youtube/v3/thumbnails/set"] = func(w http.ResponseWriter, r *http.Request) {
+		checkBearer(t, r, "at")
+		q := r.URL.Query()
+		if q.Get("videoId") != "vid1" || q.Get("uploadType") != "media" {
+			t.Errorf("thumbnails.set query %v", q)
+		}
+		if r.Header.Get("Content-Type") != "image/jpeg" {
+			t.Errorf("thumbnails.set content-type %q", r.Header.Get("Content-Type"))
+		}
+		if b, _ := io.ReadAll(r.Body); !bytes.Equal(b, thumb) {
+			t.Errorf("thumbnails.set body %q", b)
+		}
+		writeJSON(w, map[string]any{"items": []any{map[string]any{"default": map[string]any{"url": "https://i.ytimg.com/x.jpg"}}}})
+	}
+	c := f.client(t, nil, nil)
+	// The image comes first: the connector must still upload the video as the video.
+	res, err := c.Publish(context.Background(), providers.PublishRequest{
+		Parts:   []string{"Long video"},
+		Media:   []providers.MediaFile{image("img1", "image/jpeg", thumb), media(videoBytes(100))},
+		Options: map[string]any{"thumbnail": "img1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.RemoteID != "vid1" || len(res.Warnings) != 0 {
+		t.Errorf("result %+v", res)
+	}
+	want := []string{"POST /upload/youtube/v3/videos", "PUT /upload/session", "POST /upload/youtube/v3/thumbnails/set"}
+	if !reflect.DeepEqual(f.log, want) {
+		t.Errorf("calls %v, want %v (no processing poll for a long video)", f.log, want)
+	}
+}
+
+func TestShortThumbnailWaitsForProcessing(t *testing.T) {
+	f := newFake(t)
+	f.uploadRoutes()
+	polls := 0
+	f.routes["GET /youtube/v3/videos"] = func(w http.ResponseWriter, r *http.Request) {
+		if q := r.URL.Query(); q.Get("part") != "processingDetails" || q.Get("id") != "vid1" {
+			t.Errorf("poll query %v", q)
+		}
+		polls++
+		st := "processing"
+		if polls == 3 {
+			st = "succeeded"
+		}
+		writeJSON(w, map[string]any{"items": []any{map[string]any{"processingDetails": map[string]any{"processingStatus": st}}}})
+	}
+	f.routes["POST /upload/youtube/v3/thumbnails/set"] = func(w http.ResponseWriter, r *http.Request) {
+		if polls != 3 {
+			t.Errorf("thumbnail set after %d polls, before processing succeeded", polls)
+		}
+		writeJSON(w, map[string]any{})
+	}
+	c := f.client(t, nil, nil)
+	c.ProcessingWait, c.ProcessingPoll = time.Second, time.Millisecond
+	res, err := c.Publish(context.Background(), providers.PublishRequest{
+		Parts:   []string{"A Short"},
+		Media:   []providers.MediaFile{media(videoBytes(100)), image("img1", "image/png", []byte("PNGDATA"))},
+		Options: map[string]any{"shorts": true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Warnings) != 0 || polls != 3 {
+		t.Errorf("result %+v after %d polls", res, polls)
+	}
+}
+
+func TestShortThumbnailProcessingTimeoutWarns(t *testing.T) {
+	f := newFake(t)
+	f.uploadRoutes()
+	f.routes["GET /youtube/v3/videos"] = func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{"items": []any{map[string]any{"processingDetails": map[string]any{"processingStatus": "processing"}}}})
+	}
+	set := false
+	f.routes["POST /upload/youtube/v3/thumbnails/set"] = func(w http.ResponseWriter, r *http.Request) { set = true; writeJSON(w, map[string]any{}) }
+	c := f.client(t, nil, nil)
+	c.ProcessingWait, c.ProcessingPoll = 20*time.Millisecond, time.Millisecond
+	res, err := c.Publish(context.Background(), providers.PublishRequest{
+		Parts: []string{"A Short"}, Options: map[string]any{"shorts": true},
+		Media: []providers.MediaFile{media(videoBytes(100)), image("img1", "image/png", []byte("PNGDATA"))},
+	})
+	if err != nil || !set || len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "processing had not finished") {
+		t.Fatalf("err %v set %v result %+v", err, set, res)
+	}
+}
+
+func TestThumbnailRefusedKeepsVideoPublished(t *testing.T) {
+	f := newFake(t)
+	f.uploadRoutes()
+	f.routes["POST /upload/youtube/v3/thumbnails/set"] = func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(403)
+		writeJSON(w, map[string]any{"error": map[string]any{"code": 403, "errors": []map[string]string{{"reason": "forbidden"}}}})
+	}
+	c := f.client(t, nil, nil)
+	res, err := c.Publish(context.Background(), providers.PublishRequest{
+		Parts: []string{"Long video"},
+		Media: []providers.MediaFile{media(videoBytes(100)), image("img1", "image/jpeg", []byte("JPEG"))},
+	})
+	if err != nil {
+		t.Fatalf("a refused thumbnail must not fail the publish: %v", err)
+	}
+	if res.RemoteID != "vid1" || len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "http 403 forbidden") ||
+		!strings.Contains(res.Warnings[0], "do not upload the video again") {
+		t.Errorf("result %+v", res)
+	}
+}
+
+func TestValidateThumbnail(t *testing.T) {
+	vid := media(videoBytes(10))
+	jpg := image("img1", "image/jpeg", []byte("JPEG"))
+	big := image("big", "image/jpeg", nil)
+	big.Size = 3 << 20
+	cases := []struct {
+		name  string
+		media []providers.MediaFile
+		opts  map[string]any
+		want  string // "" = valid
+	}{
+		{"video only", []providers.MediaFile{vid}, nil, ""},
+		{"video and thumbnail", []providers.MediaFile{vid, jpg}, map[string]any{"thumbnail": "img1"}, ""},
+		{"image is the thumbnail by default", []providers.MediaFile{jpg, vid}, nil, ""},
+		{"thumbnail not attached", []providers.MediaFile{vid}, map[string]any{"thumbnail": "img9"}, "options.thumbnail must be the id of an image attached"},
+		{"gif", []providers.MediaFile{vid, image("g", "image/gif", []byte("GIF"))}, nil, "JPEG or PNG"},
+		{"two images", []providers.MediaFile{vid, jpg, image("img2", "image/png", []byte("P"))}, nil, "at most one image"},
+		{"image without video", []providers.MediaFile{jpg}, nil, "exactly one video"},
+		{"3 MiB is fine", []providers.MediaFile{vid, big}, nil, ""},
+		{"3 MiB in Movies", []providers.MediaFile{vid, big}, map[string]any{"category_id": "30"}, "2 MiB in the Movies category"},
+	}
+	for _, tc := range cases {
+		errs := validate(providers.PublishRequest{Parts: []string{"Title"}, Media: tc.media, Options: tc.opts})
+		got := strings.Join(errs, "; ")
+		if tc.want == "" && got != "" || tc.want != "" && !strings.Contains(got, tc.want) {
+			t.Errorf("%s: problems %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

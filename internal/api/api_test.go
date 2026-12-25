@@ -596,3 +596,55 @@ func TestLinkedInPage(t *testing.T) {
 		t.Fatalf("metrics: %d %v", n, err)
 	}
 }
+
+// A YouTube video whose custom thumbnail YouTube refuses stays published, with a warning, and is never
+// uploaded again.
+func TestYouTubeThumbnailWarning(t *testing.T) {
+	e := newEnv(t)
+	uploads := 0
+	var yt *httptest.Server
+	yt = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /youtube/v3/channels":
+			w.Write([]byte(`{"items":[{"id":"UC1","snippet":{"title":"Chan"}}]}`))
+		case "POST /upload/youtube/v3/videos":
+			uploads++
+			w.Header().Set("Location", yt.URL+"/upload/session")
+		case "PUT /upload/session":
+			io.Copy(io.Discard, r.Body)
+			w.Write([]byte(`{"id":"vid1","status":{"uploadStatus":"uploaded"}}`))
+		case "POST /upload/youtube/v3/thumbnails/set":
+			w.WriteHeader(403)
+			w.Write([]byte(`{"error":{"code":403,"errors":[{"reason":"forbidden"}]}}`))
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer yt.Close()
+	ctx := context.Background()
+	acc, err := e.svc.ConnectAccount(ctx, "youtube", "", map[string]string{"access_token": "at", "base_url": yt.URL, "upload_base_url": yt.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vid, err := e.svc.SaveMedia(ctx, strings.NewReader("video"), "clip.mp4", "video/mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := e.svc.SaveMedia(ctx, strings.NewReader("jpeg"), "thumb.jpg", "image/jpeg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps, err := e.svc.Schedule(ctx, core.ScheduleInput{AccountIDs: []string{acc.ID}, Text: "My video",
+		Media: []string{vid.ID, img.ID}, Options: map[string]any{"thumbnail": img.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := e.svc.PublishNow(ctx, ps[0].ID)
+	if err != nil || p.Status != "published" || p.RemoteID != "vid1" || uploads != 1 {
+		t.Fatalf("publish: %v %+v (uploads %d)", err, p, uploads)
+	}
+	if !strings.HasPrefix(p.Error, "warning: ") || !strings.Contains(p.Error, "custom thumbnail was not set") {
+		t.Fatalf("error field %q, want the thumbnail warning", p.Error)
+	}
+}

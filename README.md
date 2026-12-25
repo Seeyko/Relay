@@ -78,7 +78,7 @@ alternative to tools like Postiz or Buffer.
 | `facebook` | text, link, photos, video, Reels | reactions, comments, shares | read + reply |
 | `instagram` | image, carousel, Reels, trial Reels, stories | likes, comments, views, reach, saves, shares | read + reply |
 | `threads` | text, image, video, carousel, reply chains, quotes | views, likes, replies, reposts, quotes, shares, followers | read + reply |
-| `youtube` | videos and Shorts | views, likes, comments, YouTube Analytics | read + reply |
+| `youtube` | videos and Shorts, custom thumbnail | views, likes, comments, YouTube Analytics | read + reply |
 | `tiktok` | videos, photo posts | views, likes, comments, shares | not in the public API |
 | `website` | Markdown or HTML articles, full blog management | if the site supports it | if the site supports it |
 
